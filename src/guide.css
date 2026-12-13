@@ -1,0 +1,29 @@
+.guide { --g-ink: var(--fg, #f3f0e8); --g-fill: var(--card, #142122); --g-paper: var(--card2, #192829); --g-mark: var(--gold, #ebc785); }
+.guide h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-weight: 500; font-size: 1.85rem; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 1rem; }
+.guide h3 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-weight: 500; font-size: 1.4rem; line-height: 1.25; margin: 2.4rem 0 .8rem; padding-top: 1.4rem; border-top: 1px solid var(--line, #2b3c3a); }
+.guide section:first-of-type h3 { border-top: 0; padding-top: 0; }
+.guide figure { background: var(--bg, #0c1415); border: 1px solid var(--line, #2b3c3a); border-radius: 14px; padding: 1.1rem 1.2rem; }
+.guide figure { margin: 0; }
+.guide a { color: var(--gold, #ebc785); }
+.guide figcaption { margin-top: .6rem; }
+.guide .pic { display: block; width: 100%; max-width: 44rem; height: auto; color: var(--g-ink); }
+.guide .pic .box { fill: var(--g-fill); stroke: var(--g-ink); stroke-width: 2.5; }
+.guide .pic .box.dash { stroke-dasharray: 8 6; }
+.guide .pic .paper { fill: var(--g-paper); stroke: var(--g-ink); stroke-width: 2.5; }
+.guide .pic .line { fill: none; stroke: var(--g-mark); stroke-width: 2.5; }
+.guide .pic .line.thick { stroke-width: 5; }
+.guide .pic .line.zip { stroke-dasharray: 6 5; }
+.guide .pic .fill-ink { fill: var(--g-mark); }
+.guide .pic .t { fill: var(--g-ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; font-size: 19px; }
+.guide .pic .t.s { font-size: 17px; }
+.guide .pic .t.b { font-weight: 700; }
+.guide .pic .t.c { text-anchor: middle; }
+.guide .checked { font-weight: 600; }
+.guide .big { font-size: 1.15rem; font-weight: 600; }
+.guide .sources p { overflow-wrap: anywhere; }
+@media print {
+  .guide { --g-ink: #000; --g-fill: #fff; --g-paper: #eee; --g-mark: #000; }
+  .guide figure { border: 0; padding: 0; background: none; }
+  .guide figure { break-inside: avoid; }
+  .guide h3 { break-after: avoid; }
+}
