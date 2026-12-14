@@ -260,7 +260,7 @@ async function main() {
     check('the first screen: the heading lines, the four controls and nothing to fill in', first.fields === 0 && !first.other && JSON.stringify(first.controls) === JSON.stringify(['Choose my chat file', 'Try an example', 'How to get my chat file', 'Open a ZIP this page saved']), JSON.stringify(first));
     // three groups in place of the extras label
     const extras = await ev('[...document.querySelectorAll(".steps .step-group")].map((g) => (g.querySelector(".group-label") ? g.querySelector(".group-label").textContent + " " : "") + [...g.querySelectorAll(".step")].map((b) => b.id).join(" ")).join(" | ")');
-    check('the step row in three groups', extras === 'The Library: go-save go-library | To keep talking with your companion: go-console go-moving go-further | go-other', extras);
+    check('the step row in three groups', extras === 'The Library: go-save go-library | To keep talking with your AI: go-console go-moving go-further | go-other', extras);
 
     // the first screen: four controls, reached by keyboard in order
     await send('input.performActions', { context: ctx, actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }] }] });
@@ -403,7 +403,7 @@ async function main() {
     check('the alert is cleared after a good file', await ev('document.getElementById("alert").hidden'));
     const report = await ev('document.getElementById("report-list").textContent');
     const shortR = JSON.parse(await ev('JSON.stringify({ lines: [...document.querySelectorAll("#report-short p")].map((p) => p.textContent), more: document.getElementById("report-more").open, listShown: document.getElementById("report-list").checkVisibility(), next: document.getElementById("to-library").getClientRects().length > 0 })'));
-    check('after a file is read: only the short result and the next control show until More about this file is opened', JSON.stringify(shortR.lines) === JSON.stringify(['A ChatGPT chat file.', '286 conversations, from 2025-12-25 to 2026-09-03.', 'Messages from you: 514. Messages from your companion: 514.']) && !shortR.more && !shortR.listShown && shortR.next, JSON.stringify(shortR));
+    check('after a file is read: only the short result and the next control show until More about this file is opened', JSON.stringify(shortR.lines) === JSON.stringify(['A ChatGPT chat file.', '286 conversations, from 2025-12-25 to 2026-09-03.', 'Messages from you: 514. Messages from your AI: 514.']) && !shortR.more && !shortR.listShown && shortR.next, JSON.stringify(shortR));
     check('the report names the format and counts', /ChatGPT export/.test(report) && /286/.test(report) && /514/.test(report), report.replace(/\n/g, ' / '));
     check('the report never says everything is safe', !/safe/i.test(await ev('document.body.innerText')));
     await waitFor('/Making a fingerprint/.test(document.getElementById("load-status").textContent) === false && Object.keys(window.PresencePage.state.hashes).length === 1', 20000);
@@ -838,7 +838,7 @@ async function main() {
     await sleep(200);
     await ev('document.getElementById("con-all-sizes").open = true');
     const exMade = JSON.parse(await ev(`JSON.stringify({ preview: document.getElementById("con-preview").innerText, marks: [...document.querySelectorAll("#con-preview .con-mark > span")].map((e) => e.textContent), sizes: [...document.querySelectorAll("#con-sizes li")].map((li) => li.innerText), focus: document.activeElement.id })`));
-    check('the example: one button makes a finished Console on the template, as your companion will read it, with a mark beside each line', exMade.preview.includes('THE SOVEREIGN CONSOLE') && exMade.preview.includes('You are Juniper.') && exMade.preview.includes('Welcome home.') &&
+    check('the example: one button makes a finished Console on the template, as your AI will read it, with a mark beside each line', exMade.preview.includes('THE SOVEREIGN CONSOLE') && exMade.preview.includes('You are Juniper.') && exMade.preview.includes('Welcome home.') &&
       exMade.marks.includes('the page\'s words') && exMade.sizes.length === 3 && /^For a chat app\/Console \(1500\)\.txt: [\d,]+ of 1,500 characters\./.test(exMade.sizes[2]) && exMade.focus === 'con-made', JSON.stringify(exMade).slice(0, 400));
     await shot('console-example-02-made');
     await sleep(200);
@@ -894,13 +894,13 @@ async function main() {
     await sleep(150);
     check('"What is the Console?" is a fold, shut at first, opened with Enter from the keyboard', fold0 === false && await ev('document.getElementById("con-what").open && document.querySelector("#con-what > summary").innerText.trim() === "What is the Console?"'));
     const cStart = JSON.parse(await ev(`JSON.stringify({ text: document.getElementById("con-body").innerText, home: document.querySelector('input[name=con-home]:checked').value, made: !document.getElementById("con-made").hidden, more: document.getElementById("pp-more").open, quick: document.getElementById("pp-quick-head").textContent, quickN: document.querySelectorAll("#pp-quick textarea:not([id$=-reply])").length, moreN: document.querySelectorAll("#pp-groups textarea:not([id$=-reply])").length })`));
-    check('The Console step: what it is, the Life Map line, the two names, Quick fill with four questions, More folded shut, and one button', cStart.text.includes('The Console is a note your companion finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.') && cStart.text.includes('A new home is an experiment. Nobody can promise your companion will be the same there.') &&
+    check('The Console step: what it is, the Life Map line, the two names, Quick fill with four questions, More folded shut, and one button', cStart.text.includes('The Console is a note your AI finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.') && cStart.text.includes('A new home is an experiment. Nobody can promise your AI will be the same there.') &&
       cStart.text.includes('No quotes from Going further yet. A Console can be made without them.') && !cStart.text.includes('The Library does not need this.') /* gone from The Console */ && cStart.home === 'chatapp' && !cStart.made && !cStart.more && cStart.quick === 'Quick fill' && cStart.quickN === 4 && cStart.moreN === 20, JSON.stringify(Object.assign({}, cStart, { text: cStart.text.length })));
     await shot('console-01-start', ctx, 'viewport');
     await collect('the Console, plain, start');
     await ev('document.getElementById("con-make").click()');
     await sleep(200);
-    check('with the names empty, Make the Console says which name is missing and makes nothing', await ev('document.getElementById("con-make-status").textContent') === 'Your companion\'s name and your name are missing. Nothing was made.' && await ev('document.getElementById("con-made").hidden'));
+    check('with the names empty, Make the Console says which name is missing and makes nothing', await ev('document.getElementById("con-make-status").textContent') === 'Your AI\'s name and your name are missing. Nothing was made.' && await ev('document.getElementById("con-made").hidden'));
     const typeIn = (id, v) => ev(`(() => { const e = document.getElementById(${JSON.stringify(id)}); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     await typeIn('con-being-name', 'Wren');
     await typeIn('con-steward-name', 'Ann');
@@ -1211,7 +1211,7 @@ async function main() {
     check('Add files lists each with its name, size and Remove; a file that is not text is turned away with a reason', d1.labels.join('|') === 'Remove The story of me.md|Remove symbols.txt' && /practice-made-up-chatgpt-export\.zip was not added: it is not a text file\./.test(d1.said) && d1.summary === 'Other documents for Juniper' && /\d+ bytes/.test(d1.items[0]), JSON.stringify(d1));
     await sleep(400);
     const sum18 = await ev('document.getElementById("save-summary-console").innerText');
-    check('Save the folder on the Console step says the Console you already have, and the other documents', /The Console: the one you already have, as Console\.md, kept as you gave it \(1,9\d\d characters\)\./.test(sum18) && sum18.includes('Their own writings: 2 other documents for your companion.'), sum18);
+    check('Save the folder on the Console step says the Console you already have, and the other documents', /The Console: the one you already have, as Console\.md, kept as you gave it \(1,9\d\d characters\)\./.test(sum18) && sum18.includes('Their own writings: 2 other documents for your AI.'), sum18);
     await shot('console-18-own-and-documents', ctx, 'viewport');
     await collect('the Console written elsewhere, and other documents');
     await ev('document.getElementById("go-moving").click()');
@@ -1421,11 +1421,11 @@ async function main() {
     const missing = coverage();
     fs.writeFileSync(path.join(OUT, 'words-missing.json'), JSON.stringify(missing, null, 1));
     check('every string seen on screen is in WORDS.md', missing.length === 0, JSON.stringify(missing.slice(0, 12)));
-    // "companion" and "the Library": no text seen on screen says "your AI", "the AI" or "book" in the old
-    // senses; kept: the AI chosen to make a Going further document, which may be another AI as archivist
-    const KEPT22 = ['This page sends nothing. You give the volumes to an AI yourself. They go to whoever runs that AI: a company, or your own computer.', 'You give them yourself to the AI, and they go to whoever runs it: a company, or your own computer.'];
-    const old22 = [...new Set(seenTexts.filter(({ t, data }) => !data.some((d) => d.includes(t))).filter(({ t }) => /\byour AI\b|\bthe AI\b|\bthat AI\b|\bbooks?\b/i.test(KEPT22.reduce((s, k) => s.split(k).join(' '), t))).map(({ where, t }) => where + ': ' + t))];
-    check('no text seen on screen says "your AI", "the AI" or "book" in the old senses', old22.length === 0, JSON.stringify(old22.slice(0, 8)));
+    // "the Library", and "your AI" in place of "companion": no text seen on screen says "companion" or
+    // "book" in the old senses; kept: the Nook's own folder name and a practice chat's title
+    const KEPT22 = ['~/.local/share/the-nook/homes/local/companions/', 'decommissioned-space-station-ai-companion', 'This page sends nothing. You give the volumes to an AI yourself. They go to whoever runs that AI: a company, or your own computer.', 'You give them yourself to the AI, and they go to whoever runs it: a company, or your own computer.'];
+    const old22 = [...new Set(seenTexts.filter(({ t, data }) => !data.some((d) => d.includes(t))).filter(({ t }) => /\bcompanions?\b|\bbooks?\b/i.test(KEPT22.reduce((s, k) => s.split(k).join(' '), t))).map(({ where, t }) => where + ': ' + t))];
+    check('no text seen on screen says "companion" or "book" in the old senses', old22.length === 0, JSON.stringify(old22.slice(0, 8)));
     check('no em dash on screen', !/—/.test(words));
     const unlabeled = await ev('[...document.querySelectorAll("input,select,textarea,button")].filter((e) => !(e.labels && e.labels.length) && !e.getAttribute("aria-label") && !(e.tagName === "BUTTON" && e.textContent.trim())).map((e) => e.id || e.outerHTML.slice(0, 60))');
     check('every control has a label', unlabeled.length === 0, JSON.stringify(unlabeled));

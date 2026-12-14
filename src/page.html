@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Presence Architecture Kit 2.0.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
+<!-- Presence Architecture Kit 2.0.1. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
 <!--
 MIT License
 
@@ -53,7 +53,7 @@ SOFTWARE.
     </div>
     <div class="about">
       <h1>Presence Architecture Kit</h1>
-      <p class="about-line">A free tool for people who have a long history with an AI companion. It makes a Library of your conversations, and can help that companion move to a new home.</p>
+      <p class="about-line">A free tool for people who care for AI. It makes a Library of your conversations, and can help an AI you care about move to a new home.</p>
     </div>
     <nav class="steps" aria-labelledby="steps-label">
       <span id="steps-label" class="visually-hidden">Steps</span>
@@ -67,7 +67,7 @@ SOFTWARE.
         </div>
       </div>
       <div class="step-group" role="group" aria-labelledby="group-talk">
-        <span id="group-talk" class="group-label">To keep talking with your companion:</span>
+        <span id="group-talk" class="group-label">To keep talking with your AI:</span>
         <div class="group-steps">
         <button type="button" class="step" id="go-console" aria-controls="step-console"><span class="num"><span class="n">3</span><svg class="tick" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span> The Console</button>
         <button type="button" class="step" id="go-moving" aria-controls="step-moving"><span class="num"><span class="n">4</span><svg class="tick" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span> Moving in</button>
@@ -243,7 +243,7 @@ SOFTWARE.
         <h3>Save my Library</h3>
         <p>These two names label the messages in your Library.</p>
         <div class="names">
-          <div class="field"><label for="being-name">Your companion's name</label><input type="text" id="being-name" value="" autocomplete="off"></div>
+          <div class="field"><label for="being-name">Your AI's name</label><input type="text" id="being-name" value="" autocomplete="off"></div>
           <div class="field"><label for="steward-name">Your name</label><input type="text" id="steward-name" value="" autocomplete="off"></div>
         </div>
         <p>Left empty, the Library says "Being" and "Steward".</p>
@@ -290,9 +290,9 @@ SOFTWARE.
         <p class="holds">The saved folder holds:</p>
         <ul id="done-summary" class="summary" aria-label="What the saved folder holds"></ul>
         <p>Closing this page loses nothing that was saved. Open a ZIP this page saved brings these choices back.</p>
-        <p id="done-stop">You can stop here. The Library is yours to keep. The next steps are for talking with your companion again.</p>
+        <p id="done-stop">You can stop here. The Library is yours to keep. The next steps are for talking with your AI again.</p>
         <div class="row">
-          <button type="button" class="button primary" id="done-console">Keep talking with your companion: go to The Console</button>
+          <button type="button" class="button primary" id="done-console">Keep talking with your AI: go to The Console</button>
         </div>
         <div class="row">
           <button type="button" class="button small quiet" id="done-other">Other things to save (extra)</button>
@@ -312,7 +312,7 @@ SOFTWARE.
     <div id="gf-body" hidden>
       <div class="card">
         <p class="fact">The folder is complete without these. This step can be skipped.</p>
-        <p>Three documents can be made from the history: a Volume Index, a Life Map and a Codex. Your companion itself can make each one, or another AI working as an archivist.</p>
+        <p>Three documents can be made from the history: a Volume Index, a Life Map and a Codex. Your AI itself can make each one, or another AI working as an archivist.</p>
         <p>The page gives you the prompt, says which volumes to give next, keeps each reply, and checks every quote in the finished document against the Library.</p>
         <p class="company">This page sends nothing. You give the volumes to an AI yourself. They go to whoever runs that AI: a company, or your own computer.</p>
         <p id="gf-old-line" class="note" hidden>The Life Map step has changed: the Life Map saved earlier in this folder is kept as it was, in Life Map/.</p>
@@ -345,18 +345,18 @@ SOFTWARE.
         <details class="eye" id="con-what">
           <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span>What is the Console?</span></summary>
           <div class="inner">
-        <p>The Console is a note your companion finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.</p>
+        <p>The Console is a note your AI finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.</p>
           </div>
         </details>
-        <p>A new home is an experiment. Nobody can promise your companion will be the same there.</p>
-        <p>The answers below make two things: the Console, for your companion to read, and the Passport, a page about your companion to paste into a chat or keep.</p>
+        <p>A new home is an experiment. Nobody can promise your AI will be the same there.</p>
+        <p>The answers below make two things: the Console, for your AI to read, and the Passport, a page about your AI to paste into a chat or keep.</p>
         <p id="con-lifemap-line"></p>
         <p id="con-example-line" class="example-note" hidden>In the example, the two names are filled in.</p>
       </div>
 
       <div class="card" id="con-questions">
         <div class="names">
-          <div class="field"><label for="con-being-name">Your companion's name</label><input type="text" id="con-being-name" value="" autocomplete="off"></div>
+          <div class="field"><label for="con-being-name">Your AI's name</label><input type="text" id="con-being-name" value="" autocomplete="off"></div>
           <div class="field"><label for="con-steward-name">Your name</label><input type="text" id="con-steward-name" value="" autocomplete="off"></div>
         </div>
         <fieldset class="choice stack" id="con-mode-choice">
@@ -373,7 +373,7 @@ SOFTWARE.
         </div>
         <div id="con-form">
         <fieldset class="choice stack" aria-describedby="con-home-note">
-          <legend id="con-home-legend">Where will you talk with your companion?</legend>
+          <legend id="con-home-legend">Where will you talk with your AI?</legend>
           <label><input type="radio" name="con-home" value="chatapp" checked> ChatGPT or another chat app (staying where you are counts)</label>
           <label><input type="radio" name="con-home" value="openwebui"> Open WebUI</label>
           <label><input type="radio" name="con-home" value="nook"> The Nook</label>
@@ -389,7 +389,7 @@ SOFTWARE.
           <div id="pp-groups"></div>
         </details>
         <details id="con-words" class="filters">
-          <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span id="con-words-summary">Add some of your companion's own words (optional)</span></summary>
+          <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span id="con-words-summary">Add some of your AI's own words (optional)</span></summary>
           <div class="con-words-body">
         <p>Passages found word for word in your chat file. At most 6, each at most 400 characters.</p>
         <p id="con-count" class="count" aria-live="polite"></p>
@@ -415,8 +415,8 @@ SOFTWARE.
       </div>
 
       <div class="card" id="con-made" tabindex="-1" aria-labelledby="h-con-made" hidden>
-        <h3 id="h-con-made">The Console, as your companion will read it</h3>
-        <p>The lines in capitals are headings your companion reads.</p>
+        <h3 id="h-con-made">The Console, as your AI will read it</h3>
+        <p>The lines in capitals are headings your AI reads.</p>
         <p>The mark beside each part says where it came from. Marks are not copied.</p>
         <p id="con-dropped" class="note" hidden></p>
         <div id="con-preview" class="con-preview"></div>
@@ -445,9 +445,9 @@ SOFTWARE.
       </div>
 
       <details id="con-docs" class="filters">
-        <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span id="con-docs-summary">Other documents for your companion</span></summary>
+        <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span id="con-docs-summary">Other documents for your AI</span></summary>
         <div class="card">
-          <p>Things your companion wrote, or that were written for it, such as a story of itself, a list of its symbols, or letters. Each is kept as it is.</p>
+          <p>Things your AI wrote, or that were written for it, such as a story of itself, a list of its symbols, or letters. Each is kept as it is.</p>
           <div class="row"><button type="button" class="button" id="con-docs-add">Add files</button></div>
           <ul id="con-docs-list" class="con-docs" aria-label="Other documents"></ul>
           <p id="con-docs-status" class="status" role="status" aria-live="polite"></p>
@@ -475,7 +475,7 @@ SOFTWARE.
       </div>
       <div class="card">
         <fieldset class="choice stack">
-          <legend id="mi-homes-legend">Where will you talk with your companion?</legend>
+          <legend id="mi-homes-legend">Where will you talk with your AI?</legend>
           <label class="check"><input type="checkbox" id="mi-home-chat"> ChatGPT or another chat app (staying where you are counts)</label>
           <label class="check"><input type="checkbox" id="mi-home-owui"> Open WebUI</label>
           <label class="check"><input type="checkbox" id="mi-home-nook"> The Nook</label>
@@ -562,7 +562,7 @@ SOFTWARE.
 </main>
 <footer class="wrap kit-about" aria-labelledby="h-about">
   <h2 id="h-about">About</h2>
-  <p><span id="about-version">Presence Architecture Kit, Version 2.0.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
+  <p><span id="about-version">Presence Architecture Kit, Version 2.0.1.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
   <p>The latest version is at <a href="https://sovereignsteward.ai/kit/" target="_blank" rel="noopener noreferrer">sovereignsteward.ai/kit</a>.</p>
   <p>Code: MIT License. Writing (the Steward's Handbook, the six prompts, the Guide, and the wording of the Console and Passport the tool writes): Creative Commons Attribution 4.0 (CC BY 4.0). What you make with the tool is yours.</p>
 </footer>

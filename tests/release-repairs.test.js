@@ -330,10 +330,10 @@ test('safeName: the cut at 80 leaves no dot or space at the end and never splits
 
 /* ------------------------------------------------------------------ 7, 8. the version, the product name, the first line */
 
-const FIRST_LINE = '<!-- Presence Architecture Kit 2.0.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->';
+const FIRST_LINE = '<!-- Presence Architecture Kit 2.0.1. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->';
 
 test('the first comment line of the page and the guide is the decided line, and its version is VERSION', () => {
-  assert.equal(C.VERSION, '2.0.0');
+  assert.equal(C.VERSION, '2.0.1');
   for (const n of ['page.html', 'guide.html']) {
     const line = fs.readFileSync(path.join(ROOT, 'src', n), 'utf8').split('\n')[1];
     assert.equal(line, FIRST_LINE, n);
@@ -348,10 +348,10 @@ test('the first comment line of the page and the guide is the decided line, and 
 test('saved files name the Presence Architecture Kit and its version', async () => {
   const s = await exampleMoving();
   const f = await saveAll(s);
-  assert.ok(file(f, 'Read me.txt').includes('with the Presence Architecture Kit, version 2.0.0.'));
+  assert.ok(file(f, 'Read me.txt').includes('with the Presence Architecture Kit, version 2.0.1.'));
   const rec = JSON.parse(file(f, 'kit-record.json'));
   assert.equal(rec.tool, 'Presence Architecture Kit');
-  assert.equal(rec.version, '2.0.0');
+  assert.equal(rec.version, '2.0.1');
   for (const x of f.files) if (typeof x.data === 'string') assert.ok(!x.data.includes('Presence Kit page'), x.name);
 });
 
@@ -359,7 +359,7 @@ test('a folder saved by an older version (0.1.0, "Presence Kit page") still open
   const s = await exampleMoving();
   const f = await saveAll(s);
   const files = f.files.map((x) => x.name === f.folder + '/kit-record.json'
-    ? { name: x.name, data: x.data.replace('"tool": "Presence Architecture Kit"', '"tool": "Presence Kit page"').replace('"version": "2.0.0"', '"version": "0.1.0"') } : x);
+    ? { name: x.name, data: x.data.replace('"tool": "Presence Architecture Kit"', '"tool": "Presence Kit page"').replace('"version": "2.0.1"', '"version": "0.1.0"') } : x);
   const old = files.find((x) => x.name.endsWith('kit-record.json')).data;
   assert.ok(old.includes('"version": "0.1.0"') && old.includes('Presence Kit page'));
   const r = await C.readSavedFolder(await C.makeZip(files));

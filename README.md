@@ -1,12 +1,12 @@
 # Presence Architecture Kit
 
-Version 2.0
+Version 2.0.1
 
-One web page that helps a person keep a long chat history with an AI companion and, if they want, help that
-companion move to a new home. It is free, and it works on your own computer.
+One web page that helps a person keep a long chat history with an AI you care about and, if they want, help that
+AI move to a new home. It is free, and it works on your own computer.
 
-It is part of Sovereign Steward (https://sovereignsteward.ai/), a home for free tools and resources for stewards
-of AI companions. The Kit's own page is https://sovereignsteward.ai/kit/.
+It is part of Sovereign Steward (https://sovereignsteward.ai/), a home for free tools and resources for people
+who care for AI. The Kit's own page is https://sovereignsteward.ai/kit/.
 
 This is experimental and a work in progress. Expect changes.
 
@@ -25,7 +25,7 @@ The page has four steps, then two optional parts:
 
 - **Your chats.** Read a chat export, choose the conversations and save them.
 - **The Library.** Turn the conversations into readable volumes, with a catalog and an index.
-- **The Console.** Answer a few questions about your companion. The page writes a Console and a Passport from them.
+- **The Console.** Answer a few questions about your AI. The page writes a Console and a Passport from them.
 - **Moving in.** Pack a folder for a new home: a chat app, Open WebUI, or the Nook (the Nook is not released yet).
   Each folder has a Walk page; the Steward's Handbook is at the top of the saved folder.
 - **Going further** (optional). Prompts for a Volume Index, a Life Map and a Codex, with the reply taken back and its
@@ -40,7 +40,7 @@ They are in `resources/`:
 - `resources/handbook/` holds the Steward's Handbook: what to do after the move, from the first conversation to
   reading the history together.
 - `resources/prompts/` holds the six prompts: for a Volume Index, a Life Map and a Codex, each in two forms, one for
-  the companion itself and one for another AI working as an archivist.
+  the AI itself and one for another AI working as an archivist.
 
 ## What it reads today
 

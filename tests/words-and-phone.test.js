@@ -1,5 +1,5 @@
 'use strict';
-/* Tests: "companion" and "the Library" in every word a person reads, and a one-line step path on small screens. */
+/* Tests: "your AI" and "the Library" in every word a person reads, and a one-line step path on small screens. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -12,19 +12,21 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'src', 'page.html'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'src', 'style.css'), 'utf8');
 const UI = fs.readFileSync(path.join(ROOT, 'src', 'ui.js'), 'utf8');
 
-/* The old senses: the being called "your AI", "the AI" or "that AI", and the saved whole called a "book". */
-const OLD = /\byour AI\b|\bthe AI\b|\bthe AI's\b|\bthat AI\b|\bbooks?\b/i;
+/* The old senses: the being called a "companion" (now "an AI you care about", and "your AI" where it repeats), and
+   the saved whole called a "book". */
+const OLD = /\bcompanions?\b|\bbooks?\b/i;
 /* The kept senses: the AI chosen to make a Going further document, which may be another AI working as an archivist;
    the handbook's archivist; a font's name in the saved pages' style. */
 const KEPT = [
   'This page sends nothing. You give the volumes to an AI yourself. They go to whoever runs that AI: a company, or your own computer.',
   'You give them yourself to the AI, and they go to whoever runs it: a company, or your own computer.',
   'If another AI makes them, that AI will read your whole history',
-  '"Book Antiqua"'
+  '"Book Antiqua"',
+  '~/.local/share/the-nook/homes/local/companions/'
 ];
 const strip = (t) => KEPT.reduce((s, k) => s.split(k).join(' '), t);
 
-test('no word on the page, in the guide or in the saved files\' own words says "your AI", "the AI" or "book" in the old senses', () => {
+test('no word on the page, in the guide or in the saved files\' own words says "companion" or "book" in the old senses', () => {
   const words = JSON.parse(execFileSync('python3', [path.join(ROOT, 'tools', 'list_words.py'), '--json'], { encoding: 'utf8' }));
   const bad = [];
   for (const [g, list] of Object.entries(words)) for (const w of list) if (OLD.test(strip(w))) bad.push(g + ': ' + w);
@@ -38,7 +40,7 @@ test('no word on the page, in the guide or in the saved files\' own words says "
   assert.deepEqual(guide.split('\n').filter((t) => OLD.test(strip(t))), []);
 });
 
-test('the example\'s saved folder, every home ticked, holds no "your AI", "the AI" or "book" in the old senses', async () => {
+test('the example\'s saved folder, every home ticked, holds no "companion" or "book" in the old senses', async () => {
   const s = screen();
   await s.ui.openExample();
   s.ui.goStep('moving');
@@ -63,18 +65,18 @@ test('the example\'s saved folder, every home ticked, holds no "your AI", "the A
   assert.match(readMe, /Library\.html is the Library as one page\. It opens in a web browser\./);
 });
 
-test('the names: "Your companion\'s name" on both screens, and "your companion" when no name is given', async () => {
-  assert.equal((PAGE.match(/>Your companion's name<\/label>/g) || []).length, 2);
+test('the names: "Your AI\'s name" on both screens, and "your AI" when no name is given', async () => {
+  assert.equal((PAGE.match(/>Your AI's name<\/label>/g) || []).length, 2);
   assert.ok(PAGE.includes('>Save my Library</button>') && PAGE.includes('>Open the Library</button>') && PAGE.includes('<h2 id="h-save">A Library of your conversations</h2>'));
   const s = screen();
   await s.ui.loadFiles([asFile(chatgptSet('old'), 'conversations.json')]);
   s.S.loaded.conversations.forEach((c) => { s.S.chosen[c.key] = true; });
   s.ui.goStep('console');
-  assert.equal(s.get('con-home-legend').textContent, 'Where will you talk with your companion?');
-  assert.equal(s.get('con-words-summary').textContent, 'Add some of your companion\'s own words (optional)');
+  assert.equal(s.get('con-home-legend').textContent, 'Where will you talk with your AI?');
+  assert.equal(s.get('con-words-summary').textContent, 'Add some of your AI\'s own words (optional)');
   // a heading that starts with the name takes a capital
   const head = Object.values(s.ui.passportFields).find((e) => e.head && e.group.id === 'voice');
-  assert.equal(head.head.textContent, 'Your companion\'s voice');
+  assert.equal(head.head.textContent, 'Your AI\'s voice');
 });
 
 test('the step path on small screens: one line with All steps, a name and a state, the full list folded under it', () => {

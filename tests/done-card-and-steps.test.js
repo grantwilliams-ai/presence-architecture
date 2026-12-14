@@ -79,7 +79,7 @@ test('Save the folder with no chat file says what the file holds, not a failure'
 test('the step row: the extras sit apart under one label; the Life Map line and the blessing line', () => {
   const nav = PAGE_HTML.slice(PAGE_HTML.indexOf('<nav class="steps"'), PAGE_HTML.indexOf('</nav>'));
   // the extras label gave way to three groups
-  assert.ok(nav.includes('<span id="group-book" class="group-label">The Library:</span>') && nav.includes('<span id="group-talk" class="group-label">To keep talking with your companion:</span>'));
+  assert.ok(nav.includes('<span id="group-book" class="group-label">The Library:</span>') && nav.includes('<span id="group-talk" class="group-label">To keep talking with your AI:</span>'));
   assert.ok(!nav.includes('Extras, not needed for the book'));
   assert.ok(!nav.includes('class="extra"'));
   // Going further takes the Life Map's place
@@ -94,7 +94,7 @@ test('the step row: the extras sit apart under one label; the Life Map line and 
 test('the top says what the page is, and the steps are labelled', () => {
   assert.ok(PAGE_HTML.includes('<title>Presence Architecture Kit</title>'));
   assert.ok(PAGE_HTML.includes('<h1>Presence Architecture Kit</h1>'));
-  assert.ok(PAGE_HTML.includes('<p class="about-line">A free tool for people who have a long history with an AI companion. It makes a Library of your conversations, and can help that companion move to a new home.</p>'));
+  assert.ok(PAGE_HTML.includes('<p class="about-line">A free tool for people who care for AI. It makes a Library of your conversations, and can help an AI you care about move to a new home.</p>'));
   assert.ok(PAGE_HTML.indexOf('class="about-line"') < PAGE_HTML.indexOf('id="steps-label"'));
   // the group labels show; "Steps" is kept for screen readers
   assert.ok(PAGE_HTML.includes('<span id="steps-label" class="visually-hidden">Steps</span>'));

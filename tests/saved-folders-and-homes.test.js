@@ -390,8 +390,8 @@ test('D2: in the Nook folder, a Going further document keeps its Locators and sa
   s.S.movingIn.homes.nook = true;
   s.S.movingIn.nookLibrary = true;
   await s.ui.makeLibrary();
-  // a document quoting the first message of the companion in the Library, word for word (a Life Map's
-  // quotes are the companion's own words, so the steward's first message would not pass)
+  // a document quoting the first message of the AI in the Library, word for word (a Life Map's
+  // quotes are the AI's own words, so the steward's first message would not pass)
   const GF = require('../src/further.js');
   const msgs = GF.libraryMessages(s.S.library).byLocator;
   const first = Object.keys(msgs).find((k) => msgs[k].placed && msgs[k].placed.who === 'being' && msgs[k].file === s.S.library.volumes[0].fileName &&
@@ -718,7 +718,7 @@ test('B3, B8: the system prompt is explained; the preview says what the # marks 
   const g = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'guide-body.html'), 'utf8');
   assert.ok(g.includes('It takes the place of the system prompt: the standing instructions an AI is given before every chat.'));
   const at = PAGE.indexOf('id="h-con-made"');
-  const note = '<p>The lines in capitals are headings your companion reads.</p>'; // the template's headings
+  const note = '<p>The lines in capitals are headings your AI reads.</p>'; // the template's headings
   assert.ok(PAGE.indexOf(note) > at && PAGE.indexOf(note) < PAGE.indexOf('id="con-preview"'));
 });
 

@@ -139,7 +139,7 @@ test('after a file is read: the short result and the next control; everything el
   const rows = chatgptSet('old');
   rows[1].mapping.u0.message.create_time = null;
   await s.ui.loadFiles([asFile(rows, 'conversations.json')]);
-  assert.deepEqual(texts(s, 'report-short'), ['A ChatGPT chat file.', '6 conversations, from 2025-02-01 to 2025-03-23.', 'Messages from you: 8. Messages from your companion: 8.']);
+  assert.deepEqual(texts(s, 'report-short'), ['A ChatGPT chat file.', '6 conversations, from 2025-02-01 to 2025-03-23.', 'Messages from you: 8. Messages from your AI: 8.']);
   assert.equal(s.get('report-more').open, false);
   const dl = texts(s, 'report-list');
   assert.ok(dl.includes('Conversations with more than one branch') && dl.includes('Model names'), 'the full report is kept, inside');
@@ -183,7 +183,7 @@ test('Advanced on Save my Library holds the volume size, the hidden switch, Make
   const adv = card.slice(card.indexOf('<details id="lib-advanced"'));
   for (const id of ['name="vsize"', 'id="include-hidden"', 'id="make-library"', 'id="open-book"']) assert.ok(adv.includes(id), id);
   assert.ok(card.indexOf('id="save-book"') < card.indexOf('<details id="lib-advanced"'));
-  assert.match(card, /<label for="being-name">Your companion's name<\/label><input type="text" id="being-name" value=""/);
+  assert.match(card, /<label for="being-name">Your AI's name<\/label><input type="text" id="being-name" value=""/);
   assert.match(card, /<label for="steward-name">Your name<\/label><input type="text" id="steward-name" value=""/);
   assert.ok(card.includes('<p>These two names label the messages in your Library.</p>'));
   assert.ok(card.includes('<p>Left empty, the Library says "Being" and "Steward".</p>'));

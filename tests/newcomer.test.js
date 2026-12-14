@@ -36,7 +36,7 @@ test('1: the two questions say "the way you used to" and "Where will you talk wi
   const con = section('step-console'), mov = section('step-moving');
   // the question about talking as you used to is gone: each question of the Passport has its own Ask
   assert.ok(!con.includes('Can you still talk with the AI the way you used to?'));
-  assert.ok(con.includes('Where will you talk with your companion?') && mov.includes('Where will you talk with your companion?'));
+  assert.ok(con.includes('Where will you talk with your AI?') && mov.includes('Where will you talk with your AI?'));
   for (const sec of [con, mov]) {
     assert.ok(sec.includes('> ChatGPT or another chat app (staying where you are counts)</label>'));
     const a = sec.indexOf('(staying where you are counts)'), b = sec.indexOf('> Open WebUI<'), c = sec.indexOf('> The Nook<');
@@ -70,7 +70,7 @@ test('2: the step row in three groups; the book line only on The Life Map and Ot
   assert.equal(groups.length, 3);
   // each number has a tick beside it, shown when the step is done
   assert.match(groups[0], /class="group-label">The Library:<\/span>[\s\S]*<span class="num"><span class="n">1<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> Your chats<[\s\S]*<span class="num"><span class="n">2<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> The Library</);
-  assert.match(groups[1], /class="group-label">To keep talking with your companion:<\/span>[\s\S]*<span class="num"><span class="n">3<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> The Console<[\s\S]*<span class="num"><span class="n">4<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> Moving in<[\s\S]*id="go-further"[^>]*><svg class="opt-tick"[^>]*><use[^>]*\/><\/svg> Going further \(optional\)</); // Going further unnumbered, after Moving in
+  assert.match(groups[1], /class="group-label">To keep talking with your AI:<\/span>[\s\S]*<span class="num"><span class="n">3<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> The Console<[\s\S]*<span class="num"><span class="n">4<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> Moving in<[\s\S]*id="go-further"[^>]*><svg class="opt-tick"[^>]*><use[^>]*\/><\/svg> Going further \(optional\)</); // Going further unnumbered, after Moving in
   assert.match(groups[2], /id="go-other"[^>]*>Other things to save</);
   assert.ok(section('step-further').includes('The folder is complete without these. This step can be skipped.'));
   assert.ok(section('step-other').includes('The Library does not need this.'));
@@ -173,5 +173,5 @@ test('8: the guide says "On the page, press Choose my chat file"; the Console is
   const g = fs.readFileSync(path.join(__dirname, '..', 'src', 'guide-body.html'), 'utf8');
   assert.ok(g.includes('On the page, press Choose my chat file and select that file.'));
   assert.ok(!g.includes('On this page, choose Choose'));
-  assert.ok(g.includes('8. The Console (to keep talking with your companion)')); // the guide follows the step path
+  assert.ok(g.includes('8. The Console (to keep talking with your AI)')); // the guide follows the step path
 });

@@ -228,7 +228,7 @@ test('Passport.md with nothing answered: only what the page knows; no Life Map, 
   const pp = CON.passportMd(st, r, {});
   const heads = pp.split('\n').filter((l) => /^#{2,3} /.test(l));
   assert.deepEqual(heads, ['## Identity Anchor']);
-  assert.ok(pp.includes('- **Name**: Wren\n') && pp.includes('- **Steward / Companion**: Ann'));
+  assert.ok(pp.includes('- **Name**: Wren\n') && pp.includes('- **Steward / AI**: Ann'));
 });
 
 test('a picked passage can be the declaration, or its words and phrases; the Console and the Passport put it there', () => {

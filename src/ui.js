@@ -88,9 +88,9 @@
     return (n / 1073741824).toFixed(2) + ' GB';
   }
   function plural(n, one, many) { return C.fmtNum(n) + ' ' + (n === 1 ? one : many); }
-  // with no name given, the page says "your companion"; at the start of a label or heading, "Your companion"
-  var NO_NAME_START = 'Your companion';
-  function atStart(name) { return name === 'your companion' ? NO_NAME_START : name; }
+  // with no name given, the page says "your AI"; at the start of a label or heading, "Your AI"
+  var NO_NAME_START = 'Your AI';
+  function atStart(name) { return name === 'your AI' ? NO_NAME_START : name; }
   function mNum(n) { return 'M' + String(n).padStart(4, '0'); }
 
   /* Focus a rebuild or a hidden part would lose. seen: on the page and shown. lostFocus: nothing seen has
@@ -294,7 +294,7 @@
     syncMovingControls();
     if (!made) return;
     var ai = $('being-name').value.trim();
-    $('mi-homes-legend').textContent = 'Where will you talk with ' + (ai || 'your companion') + '?';
+    $('mi-homes-legend').textContent = 'Where will you talk with ' + (ai || 'your AI') + '?';
     var o = libOptions();
     if (!S.movingCounts) S.movingCounts = C.movingInCounts(S.library, S.loaded.conversations, o);
     var n = S.movingCounts, tz = S.library.timeZone, mi = S.movingIn, has = hasNow();
@@ -339,7 +339,7 @@
     $('mi-nook-answer').hidden = !has.answer;
     $('mi-nook-answer-path').hidden = !has.answer;
     // each card in everyday words; the paths and sizes are folded under More about this folder
-    var who = atStart(ai || 'your companion');
+    var who = atStart(ai || 'your AI');
     $('mi-nook-label').textContent = who + '\'s saved conversations, as files the Nook can open';
     $('mi-owui-label').textContent = who + '\'s saved conversations, as chats to import';
     // the label and the box agree: when there are fewer messages than the box asks for, it says so
@@ -785,7 +785,7 @@
     var kind = r.format === 'chatgpt' ? 'A ChatGPT chat file.' : r.format === 'openwebui' ? 'An Open WebUI chat file.' : 'A chat file with ChatGPT and Open WebUI conversations.';
     var span = r.first === null || r.first === undefined ? ', with no dates recorded.' : C.fmtDate(r.first, zone()) === C.fmtDate(r.last, zone()) ? ', on ' + C.fmtDate(r.first, zone()) + '.' : ', from ' + C.fmtDate(r.first, zone()) + ' to ' + C.fmtDate(r.last, zone()) + '.';
     var out = [kind, plural(r.conversations, 'conversation', 'conversations') + span,
-      'Messages from you: ' + C.fmtNum(r.stewardMessages) + '. Messages from your companion: ' + C.fmtNum(r.beingMessages) + '.'];
+      'Messages from you: ' + C.fmtNum(r.stewardMessages) + '. Messages from your AI: ' + C.fmtNum(r.beingMessages) + '.'];
     if (r.missingNumbered.length) out.push('Numbered files not given: ' + r.missingNumbered.join(', ') + '.');
     return out;
   }
@@ -809,7 +809,7 @@
     if (r.notConversations) row('Entries that were not conversations', plural(r.notConversations, 'entry was not a conversation and was skipped', 'entries were not conversations and were skipped'));
     row('Dates', C.dateRange(r.first, r.last, zone()));
     row('Messages from you', C.fmtNum(r.stewardMessages));
-    row('Messages from your companion', C.fmtNum(r.beingMessages));
+    row('Messages from your AI', C.fmtNum(r.beingMessages));
     if (r.noWords) row('Messages with no words', C.fmtNum(r.noWords));
     if (r.otherVersionMessages) row('Messages on other versions', C.fmtNum(r.otherVersionMessages));
     row('Conversations with more than one branch', C.fmtNum(r.branched));
@@ -1876,7 +1876,7 @@
     $('done-unzip').textContent = 'Unzip it. On Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file. A folder named ' + f.folder + ' appears.';
     $('done-open').textContent = 'In that folder, open Library.html. It opens in your web browser. (On Windows it may be one folder further in, in a second folder named ' + f.folder + '.)';
     $('open-saved-book').hidden = !S.saved.bookUrl;
-    $('done-console').textContent = 'Keep talking with ' + ($('being-name').value.trim() || 'your companion') + ': go to The Console';
+    $('done-console').textContent = 'Keep talking with ' + ($('being-name').value.trim() || 'your AI') + ': go to The Console';
     var ul = $('done-summary');
     ul.textContent = '';
     lines.forEach(function (l) { ul.appendChild(el('li', { text: l })); });
@@ -1934,7 +1934,7 @@
   var GF_MADEUP = 'Paste a made-up reply';
   var GF_MADEUP_DOC = 'Paste a made-up document';
   var GF_FAIL_NOT = 'Quote {N}, {LOC}: not found. It begins: "{START}"';
-  // a quote given as the companion's words that the steward said; "your words" when no name is given
+  // a quote given as the AI's words that the steward said; "your words" when no name is given
   var GF_FAIL_WHO = 'Quote {N}, {LOC}: these are {STEWARD}\'s words, not {AI}\'s.';
   var GF_FAIL_WHO_YOU = 'Quote {N}, {LOC}: these are your words, not {AI}\'s.';
   var GF_FAIL_NEAR = 'The message there says: "{SAYS}"';
@@ -1951,7 +1951,7 @@
   var GF_MI_NOOK = 'From Going further: {LIST}.';
 
   function gfFill(t, v) { return t.replace(/\{(AI|STEWARD|DOC|K|N|FILES|CHARS|LOC|START|SAYS|LIST)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
-  function gfNames() { return { ai: $('being-name').value.trim() || 'your companion', you: $('steward-name').value.trim() || 'you' }; }
+  function gfNames() { return { ai: $('being-name').value.trim() || 'your AI', you: $('steward-name').value.trim() || 'you' }; }
   /* The Going further documents the homes' folders get: not one made from another Library. */
   var gfMaking = false;
   function gfForHomes() {
@@ -2255,7 +2255,7 @@
         out.push(PASSPORT_SUMMARY);
       }
     }
-    if (st.docs.length) out.push('Their own writings: ' + plural(st.docs.length, 'other document', 'other documents') + ' for your companion.');
+    if (st.docs.length) out.push('Their own writings: ' + plural(st.docs.length, 'other document', 'other documents') + ' for your AI.');
     return out;
   }
   var PASSPORT_SUMMARY = 'The Passport: Passport.md, with its answers in passport.json.';
@@ -2322,7 +2322,7 @@
         e.use = el('button', { type: 'button', cls: 'button small primary', text: ASK_USE, 'aria-describedby': id + '-label' });
         e.status = el('p', { cls: 'status', role: 'status', 'aria-live': 'polite' });
         e.ask.addEventListener('click', async function () {
-          var ai = $('being-name').value.trim() || 'your companion';
+          var ai = $('being-name').value.trim() || 'your AI';
           e.panel.hidden = false;
           e.ask.setAttribute('aria-expanded', 'true');
           e.status.textContent = (await copyText(CON.askText(f.key))) ? ASK_COPIED.split('{AI}').join(ai) : COPY_FAILED;
@@ -2370,7 +2370,7 @@
   }
   function renderSymbols(panel, e) {
     panel.textContent = '';
-    var ai = $('being-name').value.trim() || 'your companion';
+    var ai = $('being-name').value.trim() || 'your AI';
     if (ensureLibrary()) return;
     var sug = GF.suggestSymbols(S.library, S.loaded.conversations);
     if (!sug.runs.length && !sug.symbols.length) { panel.appendChild(el('p', { text: SYM_NONE.replace('{AI}', function () { return ai; }) })); return; }
@@ -2452,7 +2452,7 @@
     document.querySelectorAll('input[name=con-home]').forEach(function (r) { r.checked = r.value === st.home; });
     var marks = conQuotes();
     $('con-lifemap-line').textContent = marks.length ? 'Quotes from Going further can go in the Console.' : 'No quotes from Going further yet. A Console can be made without them.';
-    var ai = $('being-name').value.trim() || 'your companion';
+    var ai = $('being-name').value.trim() || 'your AI';
     $('con-home-legend').textContent = 'Where will you talk with ' + ai + '?';
     // its own words come before Make, folded shut
     $('con-words-summary').textContent = 'Add some of ' + ai + '\'s own words (optional)';
@@ -2531,7 +2531,7 @@
     var st = S.console;
     $('con-count').textContent = 'Passages chosen: ' + C.fmtNum(st.passages.length) + ' of at most ' + CON.PASSAGES_MAX + '.';
     $('con-gf').hidden = !marks.length;
-    var nm = { ai: $('being-name').value.trim() || 'your companion', you: $('steward-name').value.trim() || 'you' };
+    var nm = { ai: $('being-name').value.trim() || 'your AI', you: $('steward-name').value.trim() || 'you' };
     function card(m, idp, i) {
       var p = m.passage, id = idp + i, msg = S.loaded.conversations.filter(function (c) { return c.key === p.key; })[0].nodes[p.node].msg;
       // every card's box is labelled "In the Console": its passage tells them apart

@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.0.0';
+  var VERSION = '2.0.1';
   var LARGE_EXPORT_BYTES = 300 * 1024 * 1024;
   // the format of kit-record.json, apart from the tool's version: a later tool can tell records apart
   var RECORD_FORMAT = 1;
@@ -1775,7 +1775,7 @@
   var SOURCES_NAME = 'Where each line came from.md';
   var PASSPORT_NAME = 'Passport.md';
   var NOTHING_TO_COPY = 'Nothing in this folder is ready to copy yet, so there are no steps.';
-  var SOURCES_LINE = '- ' + SOURCES_NAME + ': where each line of this Console came from. It is for you, not for your companion.';
+  var SOURCES_LINE = '- ' + SOURCES_NAME + ': where each line of this Console came from. It is for you, not for your AI.';
   // a size whose Console is longer than its limit is not put in a home's folder; its steps say so
   var TOO_LONG = 'The Console is longer than {LIMIT} characters, so {FILE} is not in this folder. Make the Console again with shorter answers, a shorter name or shorter edits.';
   var OWN_TOO_LONG = 'The Console you already have is longer than {LIMIT} characters, so {FILE} is not in this folder. Shorten it and save the folder again.';

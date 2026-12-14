@@ -14,7 +14,7 @@ test('the first step is "Your chats", in the list and on the one-line path', () 
 });
 
 test('the saved card says the reader can stop there, before the button to The Console', () => {
-  const stop = PAGE.indexOf('<p id="done-stop">You can stop here. The Library is yours to keep. The next steps are for talking with your companion again.</p>');
+  const stop = PAGE.indexOf('<p id="done-stop">You can stop here. The Library is yours to keep. The next steps are for talking with your AI again.</p>');
   assert.ok(stop > 0);
   assert.ok(stop < PAGE.indexOf('id="done-console"'));
 });

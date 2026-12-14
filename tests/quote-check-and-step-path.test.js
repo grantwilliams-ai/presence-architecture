@@ -59,7 +59,7 @@ test('the numbered path is Save, The Library, The Console, Moving in; Going furt
   assert.deepEqual(nums, ['1', '2', '3', '4']);
   const further = nav.slice(nav.indexOf('id="go-further"'), nav.indexOf('</button>', nav.indexOf('id="go-further"')));
   assert.ok(!further.includes('class="num"') && further.includes('Going further (optional)'));
-  assert.ok(nav.indexOf('To keep talking with your companion:') < nav.indexOf('id="go-console"') && nav.indexOf('id="go-further"') < nav.indexOf('id="go-other"'));
+  assert.ok(nav.indexOf('To keep talking with your AI:') < nav.indexOf('id="go-console"') && nav.indexOf('id="go-further"') < nav.indexOf('id="go-other"'));
   // the first screen's line without "Three steps:"
   assert.ok(PAGE.includes('<p class="steps-line">Choose your chat file, choose conversations, save your Library.</p>'));
   assert.ok(!/Three steps/.test(PAGE));

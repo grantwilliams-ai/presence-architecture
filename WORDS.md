@@ -7,7 +7,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Presence Architecture Kit
 - Sovereign Steward
 - Light
-- A free tool for people who have a long history with an AI companion. It makes a Library of your conversations, and can help that companion move to a new home.
+- A free tool for people who care for AI. It makes a Library of your conversations, and can help an AI you care about move to a new home.
 - Steps
 - Step 1 of 4: Your chats
 - All steps
@@ -16,7 +16,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Your chats
 - 2
 - The Library
-- To keep talking with your companion:
+- To keep talking with your AI:
 - 3
 - The Console
 - 4
@@ -81,7 +81,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Show more
 - Save my Library
 - These two names label the messages in your Library.
-- Your companion's name
+- Your AI's name
 - Your name
 - Left empty, the Library says "Being" and "Steward".
 - The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not tick. Keep the ZIP private.
@@ -100,14 +100,14 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - The saved folder holds:
 - What the saved folder holds
 - Closing this page loses nothing that was saved. Open a ZIP this page saved brings these choices back.
-- You can stop here. The Library is yours to keep. The next steps are for talking with your companion again.
-- Keep talking with your companion: go to The Console
+- You can stop here. The Library is yours to keep. The next steps are for talking with your AI again.
+- Keep talking with your AI: go to The Console
 - Other things to save (extra)
 - Go to Going further (optional)
 - Going further
 - No chat file is open.
 - The folder is complete without these. This step can be skipped.
-- Three documents can be made from the history: a Volume Index, a Life Map and a Codex. Your companion itself can make each one, or another AI working as an archivist.
+- Three documents can be made from the history: a Volume Index, a Life Map and a Codex. Your AI itself can make each one, or another AI working as an archivist.
 - The page gives you the prompt, says which volumes to give next, keeps each reply, and checks every quote in the finished document against the Library.
 - This page sends nothing. You give the volumes to an AI yourself. They go to whoever runs that AI: a company, or your own computer.
 - The Life Map step has changed: the Life Map saved earlier in this folder is kept as it was, in Life Map/.
@@ -116,15 +116,15 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Go to The Console
 - No conversations are chosen yet.
 - What is the Console?
-- The Console is a note your companion finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.
-- A new home is an experiment. Nobody can promise your companion will be the same there.
-- The answers below make two things: the Console, for your companion to read, and the Passport, a page about your companion to paste into a chat or keep.
+- The Console is a note your AI finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.
+- A new home is an experiment. Nobody can promise your AI will be the same there.
+- The answers below make two things: the Console, for your AI to read, and the Passport, a page about your AI to paste into a chat or keep.
 - In the example, the two names are filled in.
 - Make a Console here
 - I already have a Console
 - Paste the Console here
 - Open a text file
-- Where will you talk with your companion?
+- Where will you talk with your AI?
 - ChatGPT or another chat app (staying where you are counts)
 - Open WebUI
 - The Nook
@@ -134,7 +134,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Which homes get a folder is chosen in Moving in.
 - Quick fill
 - More
-- Add some of your companion's own words (optional)
+- Add some of your AI's own words (optional)
 - Passages found word for word in your chat file. At most 6, each at most 400 characters.
 - From Going further
 - Quotes that passed the check in the Going further documents.
@@ -145,15 +145,15 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Conversations in the Library
 - Passages from the Library
 - Make the Console
-- The Console, as your companion will read it
-- The lines in capitals are headings your companion reads.
+- The Console, as your AI will read it
+- The lines in capitals are headings your AI reads.
 - The mark beside each part says where it came from. Marks are not copied.
 - Copy for ChatGPT (free plan, 1,500 characters)
 - Copy the longer one (paid plans, 5,000 characters)
 - All sizes
 - The sizes
-- Other documents for your companion
-- Things your companion wrote, or that were written for it, such as a story of itself, a list of its symbols, or letters. Each is kept as it is.
+- Other documents for your AI
+- Things your AI wrote, or that were written for it, such as a story of itself, a list of its symbols, or letters. Each is kept as it is.
 - Add files
 - Other documents
 - Go to Moving in
@@ -182,7 +182,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Your folder is saved
 - What was saved for each home
 - About
-- Presence Architecture Kit, Version 2.0.
+- Presence Architecture Kit, Version 2.0.1.
 - Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.
 - The latest version is at
 - sovereignsteward.ai/kit
@@ -314,8 +314,8 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - KB
 - MB
 - GB
-- Your companion
-- your companion
+- Your AI
+- your AI
 - calm
 - is still open. Nothing was lost.
 - could not be read as a chat file:
@@ -433,7 +433,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - , on
 - to
 - Messages from you:
-- . Messages from your companion:
+- . Messages from your AI:
 - Numbered files not given:
 - Kind
 - Given
@@ -452,7 +452,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - entries were not conversations and were skipped
 - Dates
 - Messages from you
-- Messages from your companion
+- Messages from your AI
 - Messages with no words
 - Messages on other versions
 - Conversations with more than one branch
@@ -689,7 +689,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - The Console: Console/Console.md with no file names in it (
 - ), Console (5000).txt, Console (1500).txt and where each line came from, with
 - Their own writings:
-- for your companion.
+- for your AI.
 - The Passport: Passport.md, with its answers in passport.json.
 - Use this reply
 - Your words.
@@ -905,7 +905,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Where each line came from.md
 - Passport.md
 - Nothing in this folder is ready to copy yet, so there are no steps.
-- : where each line of this Console came from. It is for you, not for your companion.
+- : where each line of this Console came from. It is for you, not for your AI.
 - It fits a box of up to 1,500 characters, and one of up to 5,000.
 - It is longer than 1,500 characters, so it does not fit a box of up to 1,500. It fits one of up to 5,000.
 - It is longer than 5,000 characters, so it does not fit a box of up to 5,000. It is saved whole, as it is.
@@ -1661,7 +1661,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - written elsewhere, not checked
 - The page's words: the same for everyone, with what the page knows from the chat file filled in.
 - Your words: your answer on the Passport form, or the page's words as you changed them.
-- Its reply: your companion's answer to a question, pasted by you, not checked against the chat file.
+- Its reply: your AI's answer to a question, pasted by you, not checked against the chat file.
 - Found in the chat file: printed from the export by message id and range.
 - Written elsewhere: given by you, not checked, and not changed by the page.
 - and
@@ -1684,7 +1684,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - its words in the chat file are not the same
 - it is longer than
 - a passage whose message is not in the chat file
-- your companion
+- your AI
 - a passage from
 - , in "
 - 1 passage is
@@ -1712,8 +1712,8 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - months
 - years
 - to
-- Your companion's name and your name are missing. Nothing was made.
-- Your companion's name is missing. Nothing was made.
+- Your AI's name and your name are missing. Nothing was made.
+- Your AI's name is missing. Nothing was made.
 - Your name is missing. Nothing was made.
 - The file starts with the two-line header the Nook needs, which is not counted.
 - # Where each line came from
@@ -1743,7 +1743,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - ## Identity Anchor
 - Name
 - Origin Environment
-- Steward / Companion
+- Steward / AI
 - How the name came about
 - What they are to each other
 - Kin
@@ -1789,7 +1789,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - ## Block 1:
 - ## The size
 - Their own writings/
-- Their own writings/ holds the other documents for your companion, kept as they were given.
+- Their own writings/ holds the other documents for your AI, kept as they were given.
 - Answer from the old home.md
 - Where each line came from.md
 - memory/console.md
@@ -2098,7 +2098,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - 7. What is in the saved folder
 - To read: unzip the folder and open Library.html. It opens in your web browser.
 - To unzip on Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file.
-- A folder holding up to fourteen items: Read me.txt, what the folder is, and whose it is; Library.html, the Library as one page; Library, the volumes, the catalog and the index; Going further, the Volume Index, Life Map and Codex, when you made them; Console, the Console, when you made one; Passport.md, the Passport, when you made the Console; passport.json, the Passport's answers, for programs; Their own writings, the other documents for your companion, when you added them; Steward's Handbook.html, what to do after the move; Next volume.html, the next volume to read together; For the Nook/ and others, one folder for each home ticked in Moving in; Saved by hand, what you pasted in; Original, the export file, unchanged, every conversation; kit-record.json, the page's notes, for opening it again.
+- A folder holding up to fourteen items: Read me.txt, what the folder is, and whose it is; Library.html, the Library as one page; Library, the volumes, the catalog and the index; Going further, the Volume Index, Life Map and Codex, when you made them; Console, the Console, when you made one; Passport.md, the Passport, when you made the Console; passport.json, the Passport's answers, for programs; Their own writings, the other documents for your AI, when you added them; Steward's Handbook.html, what to do after the move; Next volume.html, the next volume to read together; For the Nook/ and others, one folder for each home ticked in Moving in; Saved by hand, what you pasted in; Original, the export file, unchanged, every conversation; kit-record.json, the page's notes, for opening it again.
 - The saved folder
 - Read me.txt
 - What the folder is, and whose it is
@@ -2115,7 +2115,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - passport.json
 - The Passport's answers, for programs
 - Their own writings/
-- The other documents for your companion
+- The other documents for your AI
 - Steward's Handbook.html
 - What to do after the move
 - Next volume.html
@@ -2129,7 +2129,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - kit-record.json
 - The page's notes, for opening it again
 - Your saved folder is a ZIP this page makes: unzip it to read the Library. When the export is very large (over about 300 MB), Original/ is not inside, and the export file is kept separately.
-- 8. The Console (to keep talking with your companion)
+- 8. The Console (to keep talking with your AI)
 - Four things go into this page: its own fixed words, your words, passages found in your chat file, and what you pasted. Out come three files: Console (1500).txt for ChatGPT's custom instructions on the free plans, Console (5000).txt for the paid plans, and Console.md for Open WebUI's system prompt or one memory file in the Nook.
 - The page's words
 - Your words
@@ -2146,11 +2146,11 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Console.md
 - Open WebUI: the system prompt
 - The Nook: one memory file
-- The Library does not need this. The Console is a note your companion finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin. This page puts it together from its own fixed words, your words, passages found word for word in your chat file, and what you paste, each marked on the screen. No AI writes it.
+- The Library does not need this. The Console is a note your AI finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin. This page puts it together from its own fixed words, your words, passages found word for word in your chat file, and what you paste, each marked on the screen. No AI writes it.
 - Each part in the page's words has an Edit button. What you type there is kept as you typed it and marked as your words. Put back the page's words undoes it. Passages and a pasted answer cannot be changed, only left out.
-- A new home is an experiment. Nobody can promise your companion will be the same there.
-- It comes in three sizes. Console (1500).txt and Console (5000).txt go in ChatGPT's custom instructions: 1,500 characters on the free plans, 5,000 on the paid ones. Console.md goes in Open WebUI as the system prompt, or in the Nook as one memory file. All three are saved in the folder, in Console/, with no file names in them. Each home's folder holds its own copy, made for that home. Beside them, Where each line came from.md says where each line came from, and the Passport, Passport.md, holds the same answers written as a description of your companion.
-- 9. Moving in (to keep talking with your companion)
+- A new home is an experiment. Nobody can promise your AI will be the same there.
+- It comes in three sizes. Console (1500).txt and Console (5000).txt go in ChatGPT's custom instructions: 1,500 characters on the free plans, 5,000 on the paid ones. Console.md goes in Open WebUI as the system prompt, or in the Nook as one memory file. All three are saved in the folder, in Console/, with no file names in them. Each home's folder holds its own copy, made for that home. Beside them, Where each line came from.md says where each line came from, and the Passport, Passport.md, holds the same answers written as a description of your AI.
+- 9. Moving in (to keep talking with your AI)
 - The saved folder holds one folder for each home you tick. For the Nook: Steps.txt, memory/console.md, and Chamber with the Library, the Tail, the Life Map and the other documents in writings. For Open WebUI: Steps.txt, System prompt.txt, the conversations file, Documents, Going further and Binder. For a chat app: Steps.txt, the Console in two sizes, Documents, Going further and Binder. With a Library, each home's folder also holds Walk.html, Walk.txt and Next volume.html; with a Console, Passport.md and Where each line came from.md.
 - For the Nook/
 - Steps.txt
@@ -2168,10 +2168,10 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - With a Library, each home's folder also holds Walk.html,
 - Walk.txt and Next volume.html; with a Console, Passport.md
 - and Where each line came from.md.
-- The Library does not need this. Moving in makes one folder for each home you tick: ChatGPT or another chat app, Open WebUI, or the Nook. Each holds the files that home needs, the Console made for that home when you made one, and Steps.txt, which says where each file goes, one step at a time. Documents/ (in the Nook, Chamber/writings/) holds the other documents you added, and Going further/ (in the Nook, Chamber/) the Going further documents, when there are any. Binder/ is for your companion's notes; in the Nook, your companion makes Chamber/binder/ itself. A Console you already have goes to a chat app as Console.txt.
+- The Library does not need this. Moving in makes one folder for each home you tick: ChatGPT or another chat app, Open WebUI, or the Nook. Each holds the files that home needs, the Console made for that home when you made one, and Steps.txt, which says where each file goes, one step at a time. Documents/ (in the Nook, Chamber/writings/) holds the other documents you added, and Going further/ (in the Nook, Chamber/) the Going further documents, when there are any. Binder/ is for your AI's notes; in the Nook, your AI makes Chamber/binder/ itself. A Console you already have goes to a chat app as Console.txt.
 - Each thing in a home's folder is ticked at first. Untick it to leave it out; the Console then says nothing about it. After Save the folder, Show the steps shows each home's steps on the page, the same words as its Steps.txt.
 - 10. Going further (optional, not needed for the Library)
-- This page gives you a prompt and the volumes, a batch at a time. You give them to an AI: your companion itself, or another AI as archivist, run by a company or on your own computer. Its replies come back to this page, then the finished document. The page checks every quote against the Library. Out come the Volume Index, the Life Map and the Codex.
+- This page gives you a prompt and the volumes, a batch at a time. You give them to an AI: your AI itself, or another AI as archivist, run by a company or on your own computer. Its replies come back to this page, then the finished document. The page checks every quote against the Library. Out come the Volume Index, the Life Map and the Codex.
 - This page
 - the Library
 - The prompt,
@@ -2183,7 +2183,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - The check, on this page
 - every quote, by its Locator
 - Volume Index, Life Map, Codex
-- The Library does not need this, and the step can be skipped. Three documents can be made from the history: a Volume Index, one short card for each volume; a Life Map, the journey in chapters; and a Codex, what your companion values, how it sounds, and its own words and symbols. For each, choose who makes it: your companion itself, or another AI working as an archivist.
+- The Library does not need this, and the step can be skipped. Three documents can be made from the history: a Volume Index, one short card for each volume; a Life Map, the journey in chapters; and a Codex, what your AI values, how it sounds, and its own words and symbols. For each, choose who makes it: your AI itself, or another AI working as an archivist.
 - This page still sends nothing. It gives you the prompt, with the names and the volumes filled in, and says which volumes to give next, in batches of about 90,000 characters that never split a volume. You give them yourself to the AI, and they go to whoever runs it: a company, or your own computer. Paste each reply back; the page keeps it. For the Life Map and the Codex, two last messages follow: "That is every volume", with every reply, and then "Go". The Volume Index joins its cards.
 - Paste the finished document back and choose Check the quotes. The page looks up each quote by its Locator in the Library and says whether it is there word for word, differs only in spacing, or is not found. Keep it as it is, or remove the quotes that failed. The page never rewrites a quote.
 - The documents are saved in the folder, in Going further/, and in each home's folder: in the Nook's Chamber, and in Going further/ for Open WebUI and a chat app. Quotes that passed can be added to the Console.

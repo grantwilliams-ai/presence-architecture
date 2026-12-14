@@ -267,7 +267,7 @@ test('2b: the documents go in Their own writings/, Chamber/writings/ and each Do
   assert.ok(file(f, 'For the Nook/memory/console.md').includes('\n- Chamber/writings/: writings that are yours, or were written for you: The story of me.md and symbols.txt.'));
   for (const n of ['For Open WebUI/System prompt.txt', 'For a chat app/Console (5000).txt']) assert.ok(file(f, n).includes('\n- Writings that are yours, or were written for you, which Sam will share with you in a chat: The story of me.md and symbols.txt.'), n);
   assert.ok(!file(f, 'Console/Console.md').includes('writings'), 'Console/ names no files');
-  assert.ok(file(f, 'Read me.txt').includes('Their own writings/ holds the other documents for your companion, kept as they were given.'));
+  assert.ok(file(f, 'Read me.txt').includes('Their own writings/ holds the other documents for your AI, kept as they were given.'));
   // listed with name, size and Remove
   s.ui.goStep('console');
   const li = s.get('con-docs-list').items[0];

@@ -199,7 +199,7 @@
 
   /* Checks a document. Returns {quotes: [{n, start, end, text, locator, result, nearby}], exact, spacing, notFound,
      noLocator, unreadable, locators: {cited, missing}, messages}. result: 'exact', 'spacing', 'notFound', 'noLocator'. */
-  /* whose: 'being' when the document's form says every quote is the companion's own words; then a quote
+  /* whose: 'being' when the document's form says every quote is the AI's own words; then a quote
      from a message the Library knows is someone else's does not pass, and counts with the quotes not found. */
   function checkText(text, lib, whose) {
     text = nl(text);
@@ -292,7 +292,7 @@
     var ms = Object.keys(by);
     if (d.text.trim() && ms.length) d.madeBy = ms.length === 1 ? ms[0] : 'archivist';
   }
-  /* Every QUOTE block of the six forms is the companion's words, except in the Codex an archivist makes, whose form
+  /* Every QUOTE block of the six forms is the AI's words, except in the Codex an archivist makes, whose form
      does not say whose words a quote is. */
   function whose(id, d) { return id === 'codex' && (d.madeBy || d.maker) === 'archivist' ? null : 'being'; }
   function checkDoc(st, id, lib) { var d = st.docs[id]; return checkText(d.text, lib, whose(id, d)); }

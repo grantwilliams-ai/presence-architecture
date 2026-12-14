@@ -287,7 +287,7 @@ test('empty names stop the button with a plain line and make nothing', async () 
   s.ui.goStep('console');
   assert.equal(s.get('con-body').hidden, false);
   assert.equal(await s.ui.makeConsole(), false);
-  assert.equal(s.get('con-make-status').textContent, 'Your companion\'s name and your name are missing. Nothing was made.');
+  assert.equal(s.get('con-make-status').textContent, 'Your AI\'s name and your name are missing. Nothing was made.');
   s.get('being-name').value = 'Wren';
   assert.equal(await s.ui.makeConsole(), false);
   assert.equal(s.get('con-make-status').textContent, 'Your name is missing. Nothing was made.');
@@ -366,8 +366,8 @@ test('the screen: the step among the extras, the plain words, no "steward" or "b
   // Going further takes the Life Map's place; each number has a tick beside it, shown when the step is done
   // Going further has no number and comes after Moving in: The Console is 3 and Moving in 4
   assert.match(PAGE_HTML, /id="go-console"[^>]*><span class="num"><span class="n">3<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> The Console<\/button>\s*<button[^>]*id="go-moving"[^>]*><span class="num"><span class="n">4<\/span><svg class="tick"[^>]*><use[^>]*\/><\/svg><\/span> Moving in<\/button>\s*<button[^>]*id="go-further"[^>]*><svg class="opt-tick"[^>]*><use[^>]*\/><\/svg> Going further \(optional\)<\/button>/);
-  assert.ok(sec.includes('The Console is a note your companion finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.'));
-  assert.ok(sec.includes('A new home is an experiment. Nobody can promise your companion will be the same there.'));
+  assert.ok(sec.includes('The Console is a note your AI finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.'));
+  assert.ok(sec.includes('A new home is an experiment. Nobody can promise your AI will be the same there.'));
   assert.ok(!/\b(steward|being)s?\b/i.test(sec.replace(/id="[^"]*"|for="[^"]*"|aria-[a-z]+="[^"]*"/g, '')), 'plain words on the stage');
   const ui = fs.readFileSync(path.join(__dirname, '../src/ui.js'), 'utf8');
   const conUi = ui.slice(ui.indexOf('/* ------------------------------------------------------------ the Console */'), ui.indexOf('/* ------------------------------------------------------------ wiring */'));

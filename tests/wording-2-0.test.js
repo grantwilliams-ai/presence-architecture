@@ -91,12 +91,12 @@ test('(picks 9) Going further and the Guide say the volumes go to whoever runs t
   assert.ok(!/go to the company that runs/.test(PAGE + GUIDE));
 });
 
-/* ------------------------------------------------------------------ question 13: the steward's words, not the companion's */
+/* ------------------------------------------------------------------ question 13: the steward's words, not the AI's */
 
 const GF = require('../src/further.js');
-test('(picks 13) a quote of the steward\'s own line, given as the companion\'s, says whose words they are', async () => {
+test('(picks 13) a quote of the steward\'s own line, given as the AI\'s, says whose words they are', async () => {
   const { chatgpt, T0 } = require('./shapes.js');
-  for (const [you, ai, want] of [['Ana', 'Wren', (n, l) => `Quote ${n}, ${l}: these are Ana's words, not Wren's.`], ['', '', (n, l) => `Quote ${n}, ${l}: these are your words, not your companion's.`]]) {
+  for (const [you, ai, want] of [['Ana', 'Wren', (n, l) => `Quote ${n}, ${l}: these are Ana's words, not Wren's.`], ['', '', (n, l) => `Quote ${n}, ${l}: these are your words, not your AI's.`]]) {
     const s = screen();
     await s.ui.loadFiles([asFile([chatgpt({ id: 'g1', title: 'Garden', start: T0, models: ['gpt-4o'], words: 'tomato seedlings' })], 'conversations.json')]);
     s.get('being-name').value = ai; s.get('steward-name').value = you;

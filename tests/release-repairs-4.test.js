@@ -484,7 +484,7 @@ test('the Index joined from cards an archivist wrote is headed as the archivist\
   assert.match(s.S.further.docs.index.text, /The garden\./);
   const f = await s.ui.saveFolder();
   assert.match(text(f, 'Going further/Volume Index.md'), /^Made by another AI, as archivist\./);
-  // a card the companion wrote itself is headed as its own
+  // a card the AI wrote itself is headed as its own
   GF.setReply(s.S.further, 'index', 0, '## volume-001.md\nMy garden.', s.S.library);
   findIn(s.get('gf-docs'), 'gf-index-join').events.click();
   assert.match(GF.fileText(s.S.further, 'index', { ai: 'Mia', you: 'Ana' }, s.S.library), /^Made by Mia itself\./);

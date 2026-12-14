@@ -282,7 +282,7 @@ test('a QUOTE block with no words is a block that could not be read, never a quo
   }
 });
 
-test('the steward\'s own line does not pass as the companion\'s quote', async () => {
+test('the steward\'s own line does not pass as the AI\'s quote', async () => {
   const s = await opened();
   s.ui.setChosen(keyOf(s, 'Garden'), true);
   s.ui.goStep('further');
