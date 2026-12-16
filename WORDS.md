@@ -182,7 +182,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Your folder is saved
 - What was saved for each home
 - About
-- Presence Architecture Kit, Version 2.0.1.
+- Presence Architecture Kit, Version 2.0.2.
 - Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.
 - The latest version is at
 - sovereignsteward.ai/kit

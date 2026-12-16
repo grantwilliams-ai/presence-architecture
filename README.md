@@ -1,6 +1,6 @@
 # Presence Architecture Kit
 
-Version 2.0.1
+Version 2.0.2
 
 One web page that helps a person keep a long chat history with an AI you care about and, if they want, help that
 AI move to a new home. It is free, and it works on your own computer.
