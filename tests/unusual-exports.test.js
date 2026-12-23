@@ -281,7 +281,7 @@ test('the example has its own empty notes and ticks; the steward\'s come back wh
   s.get('ta-ci').value = 'My real instructions.';
   await s.ui.openExample();
   assert.equal(s.get('ta-ci').value, '');
-  assert.ok(s.ui.summaryLines().includes('Saved by hand: nothing pasted.'));
+  assert.ok(!s.ui.summaryLines().some((l) => l.startsWith('Saved by hand')));
   s.get('ta-ci').value = 'Practice typing.';
   s.ui.closeExample();
   assert.equal(s.get('ta-ci').value, 'My real instructions.');
@@ -406,7 +406,7 @@ test('Sol (words, count line): when more match than are on screen, the count say
   for (let i = 0; i < 320; i++) rows.push(chatgpt({ id: 'n' + i, title: 'Number ' + i, start: T0 + i * 60, models: ['x'] }));
   const s = screen();
   await s.ui.loadFiles([asFile(rows, 'conversations.json')]);
-  assert.equal(s.get('chosen-count').textContent, '320 shown of 320 (300 on screen). 0 chosen.');
+  assert.equal(s.get('chosen-count').textContent, '320 shown of 320 (300 on screen). 0 selected.');
 });
 
 test('a version reached through a node with no message keeps its way back', async () => {

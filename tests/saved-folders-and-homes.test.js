@@ -146,8 +146,8 @@ test('A3: a Console longer than its size is not put in a home folder, is not off
   const g = await s.ui.saveMoving();
   assert.ok(!homeFiles(g, 'For the Nook/').includes('memory/console.md'));
   assert.ok(!homeFiles(g, 'For Open WebUI/').includes('System prompt.txt'));
-  // the Nook's limit counts the two-key header, so the Console itself may hold 25,000 less the header
-  assert.match(fileText(g, 'For the Nook/Steps.txt'), new RegExp('longer than ' + C.fmtNum(25000 - C.NOOK_HEADER.length) + ' characters, so memory/console\\.md is not in this folder'));
+  // the Nook's box is smaller
+  assert.match(fileText(g, 'For the Nook/Steps.txt'), /longer than 5,500 characters, so memory\/console\.md is not in this folder/);
 });
 
 test('A4: choosing another chat file asks first when work is not in a saved folder, and "Keep what I have" keeps it', async () => {
@@ -477,7 +477,7 @@ test('D5: after reopening a saved folder or changing a name, Going further and M
   t.S.chosen = {}; t.S.library = null;
   t.ui.goStep('moving');
   assert.equal(t.get('moving-none').hidden, false);
-  assert.equal(t.get('moving-none-line').textContent, 'No conversations are chosen yet.');
+  assert.equal(t.get('moving-none-line').textContent, 'No conversations are selected yet.');
 });
 
 function markReply(b, lines) {
@@ -764,7 +764,7 @@ test('B6: its own words come before Make, folded shut (always); the plain path i
 });
 
 test('B7: before Save, one line says what the book holds', async () => {
-  assert.ok(PAGE.includes('<p id="book-holds">The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not tick. Keep the ZIP private.</p>'));
+  assert.ok(PAGE.includes('<p id="book-holds">The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select. Keep the ZIP private.</p>'));
   assert.ok(PAGE.indexOf('id="book-holds"') < PAGE.indexOf('id="save-book"'));
 });
 

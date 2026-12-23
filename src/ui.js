@@ -23,6 +23,7 @@
     timeZone: null,     // a saved folder's time zone; null means this computer's
     library: null,
     bookUrl: null,
+    stretch: null,      // {of, first} while a stretch of the list is being picked; {of, done} after it is ticked, for Undo
     rangeStart: null,   // {key, number} while choosing the end of "Leave out from here to..."
     cutOpen: null,      // {key, node} while the cut panel is open
     example: null,      // while the example is open: what was on screen before it
@@ -44,8 +45,8 @@
   S.further = GF.newState();
   S.console = CON.newState();
 
-  function noFilters() { return { model: '', group: '', from: '', to: '' }; }
-  function filtersSet() { var f = S.filters; return !!(f.model || f.group || f.from || f.to); }
+  function noFilters() { return { model: '', group: '', from: '', to: '', ticked: '' }; }
+  function filtersSet() { var f = S.filters; return !!(f.model || f.group || f.from || f.to || f.ticked); }
 
   // what the list and its filters say of each conversation, from the messages its Library would hold; kept until
   // its versions, its cuts (changed() forgets it), the hidden switch or the time zone change
@@ -153,7 +154,7 @@
   }
 
   /* The step path: each numbered step is done (its work is here), current (on screen) or still to come.
-     Done: a chat file is open; conversations are chosen; a Going further document is made, or the step is skipped;
+     Done: a chat file is open; conversations are selected; a Going further document is made, or the step is skipped;
      a Console is made or given; a folder is saved in Moving in. */
   function stepDone(k) {
     if (k === 'save') return !!S.loaded;
@@ -172,6 +173,25 @@
       if (n) n.className = state === 'done' ? 'n visually-hidden' : 'n';
     });
     stepsNow();
+    syncOpenBar();
+  }
+  /* What is open, with the way back to an empty page. The example has a bar and a Close of its own. */
+  function syncOpenBar() {
+    var on = !S.example && !!(S.loaded || S.pendingRestore), files = S.loaded && on ? exportNames() : [], pasted = S.loaded && on ? S.loaded.given.length - files.length : 0, what = [];
+    if (files.length) what.push(files.length > 1 ? plural(files.length, 'file', 'files') : files[0]);
+    if (pasted) what.push(plural(pasted, 'pasted chat', 'pasted chats'));
+    $('open-bar').hidden = !on;
+    $('open-text').textContent = !on ? '' : what.length ? 'Open now: ' + listAnd(what) : 'A saved folder is waiting for its export.';
+  }
+  var leaving = false; // the person has said yes to starting over: the browser need not ask again
+  /* Everything on the page is let go, and the page opens again as new. Nothing in a saved folder changes. */
+  async function startOver() {
+    var u = unsavedParts(), parts = u.parts.concat(u.notes ? ['the pasted notes'] : []);
+    if (P && (P.messages || $('paste-text').value.trim())) parts.push('a chat not added yet');
+    if (!(await askReplace('Start over', parts.length ? 'Not in a saved folder: ' + listAnd(parts) + '. Starting over clears ' + (parts.length === 1 ? 'it' : 'them') + '.' : ''))) return false;
+    leaving = true;
+    window.location.replace(String(window.location.href).split('#')[0]);
+    return true;
   }
   /* On small screens the path is one line: "Step N of 4: name" (the name alone for Going further and Other
      things to save, which have no number), and All steps opens the full list. Choosing a step, or Escape, folds it.
@@ -192,14 +212,13 @@
     $('steps-now').setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
-  /* Dark unless the system asks for light, until a choice is made; the choice is kept where storage allows. */
-  var THEME_KEY = 'presence-kit-theme', LIGHT_QUERY = "(prefers-color-scheme: light)";
+  /* Dark until the switch is pressed; the choice is kept where storage allows. */
+  var THEME_KEY = 'presence-kit-theme';
   var THEME_LABEL = { dark: 'Light', light: 'Dark' };
   var THEME_NAME = { dark: 'Switch to the light look', light: 'Switch to the dark look' };
   function themeNow() {
     var r = document.documentElement, t = r && r.getAttribute && r.getAttribute('data-theme');
-    if (t === 'light' || t === 'dark') return t;
-    return window.matchMedia && window.matchMedia(LIGHT_QUERY).matches ? 'light' : 'dark';
+    return t === 'light' ? 'light' : 'dark';
   }
   function themeLabel() { var b = $('theme-switch'), t = themeNow(); b.textContent = THEME_LABEL[t]; b.setAttribute('aria-label', THEME_NAME[t]); }
   function setTheme(t) {
@@ -210,7 +229,6 @@
   function wireTheme() {
     themeLabel();
     $('theme-switch').addEventListener('click', function () { setTheme(themeNow() === 'light' ? 'dark' : 'light'); });
-    try { window.matchMedia(LIGHT_QUERY).addEventListener('change', themeLabel); } catch (e) { /* the label is set on each press */ }
   }
 
   /* ------------------------------------------------------------ moving in */
@@ -312,11 +330,11 @@
     }
     function conLine(h, text) { return sizes[h] ? text(sizes[h]) : 'No Console yet. The folder is made without it, and its steps say so.'; }
     // a Console written elsewhere: one file for each home, kept as given, saved whatever its length, except
-    // in the Nook, which reads at most C.NOOK_READ_MAX characters of a file 
+    // in the Nook, whose box holds at most C.NOOK_CONSOLE_MAX characters of it
     if (own !== null) ['nook', 'openWebUI', 'chatApp'].forEach(function (h) { sizes[h] = 'own'; });
     function ownLine(file) { return file + ': ' + OWN_CARD + ', ' + plural(own, 'character', 'characters') + '.'; }
     function fits(z, file, words) { return z.count > z.limit ? C.tooLongLine(file, z.limit) : words; }
-    function nookFits(text, file, words, line) { var lim = C.nookConsoleLimit(text); return text.length > lim ? line(file, lim) : words; }
+    function nookFits(text, file, words, line) { return C.nookConsoleOver(text) ? line(file, C.NOOK_CONSOLE_MAX) : words; }
     $('mi-nook-console').textContent = conLine('nook', function (z) { return z === 'own' ? nookFits(S.console.own.text, 'memory/console.md', ownLine('memory/console.md'), C.ownTooLongLine) : nookFits(z[0].text, 'memory/console.md', 'memory/console.md: the Console, ' + plural(z[0].count, 'character', 'characters') + '.', C.tooLongLine); });
     $('mi-owui-console').textContent = conLine('openWebUI', function (z) { return z === 'own' ? ownLine('System prompt.txt') : fits(z[0], 'System prompt.txt', 'System prompt.txt: the Console, ' + plural(z[0].count, 'character', 'characters') + '.'); });
     $('mi-chat-console').textContent = conLine('chatApp', function (z) {
@@ -398,7 +416,7 @@
       });
       box.appendChild(el('div', { cls: 'mi-home-done' }, [el('div', { cls: 'row' }, [btn]), pre]));
     });
-    if (!homes.length) list.appendChild(el('li', { text: 'No home is ticked, so no home folder was made.' }));
+    if (!homes.length) list.appendChild(el('li', { text: 'No home is selected, so no home folder was made.' }));
     $('mi-done').hidden = false; markSteps();
     $('mi-done').focus();
   }
@@ -540,7 +558,7 @@
     if (on.partNames) parts.push('the names');
     if (on.partHidden) parts.push('the choice of hidden messages');
     if (on.partHomes) parts.push('the choice of homes');
-    if (on.partTicks) parts.push('the ticks');
+    if (on.partTicks) parts.push('the checklist');
     return { parts: parts, notes: now.notes.join('\u0000') !== was.notes.join('\u0000') };
   }
   /* The record a folder holds: rec, with the pasted text that went into a saved folder (none for a file just opened). */
@@ -548,7 +566,15 @@
     rec = rec || recordNow();
     S.savedRecord = Object.assign({}, rec, { notes: S.savedNotes ? [S.savedNotes.ci || '', S.savedNotes.mem || ''] : ['', ''] });
   }
-  function unsavedParts() { return S.example ? S.example.unsaved : unsavedOf(recordNow(), S.savedRecord); }
+  /* A chat pasted or changed here exists nowhere else until a folder holding it is saved. */
+  var freshPastes = new WeakSet();
+  function pastesUnsaved(loaded) { return loaded ? loaded.given.filter(function (g) { return freshPastes.has(g.blob); }).length : 0; }
+  function unsavedParts() {
+    if (S.example) return S.example.unsaved;
+    var u = unsavedOf(recordNow(), S.savedRecord), n = pastesUnsaved(S.loaded);
+    if (n) u.parts.unshift(plural(n, 'pasted chat', 'pasted chats'));
+    return u;
+  }
   /* Is anything here not in a saved folder? For the leave-page warning. */
   function unsavedNow() { var u = unsavedParts(); return !!(u.parts.length || u.notes); }
   /* One line naming the work that would be lost, or '' when there is none, or it is all in a saved folder. */
@@ -577,8 +603,8 @@
   }
   function listAnd(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; }
   /* Asks before work is replaced. Resolves true to go on. */
-  function askReplace(openWords) {
-    var line = unsavedLine();
+  function askReplace(openWords, words) {
+    var line = words === undefined ? unsavedLine() : words;
     if (!line) return Promise.resolve(true);
     var d = $('ask-replace');
     $('ask-replace-line').textContent = line;
@@ -603,6 +629,13 @@
     var status = $('load-status');
     files = Array.prototype.slice.call(files || []);
     if (!files.length) return false;
+    // a chat saved as text is marked by hand, one at a time
+    var texts = files.filter(function (f) { return TEXT_FILE.test(f.name); });
+    if (texts.length) {
+      if (files.length === 1) { await pasteFromFile(files[0]); return false; }
+      showAlert('Text files are opened one at a time, with Paste a chat.', !!S.loaded);
+      return false;
+    }
     var before = status.textContent;
     // a saved folder waiting for its export opens only once every file it was made from is matched by
     // name, size and fingerprint; until then nothing on screen changes and saving stays off
@@ -694,6 +727,7 @@
     // the fingerprints belong to this export, wherever the screen is when they finish
     loaded.hashing = hashGiven(loaded, said);
     S.hashing = loaded.hashing;
+    if (!restore && !S.loadingExample) showFound();
     if (restore) {
       await loaded.hashing;
       if (S.loaded !== loaded) return true;
@@ -719,6 +753,7 @@
     return true;
   }
 
+  function showFound() { var rep = $('report'); if (rep.scrollIntoView) rep.scrollIntoView({ block: 'start' }); }
   function givenList(list) { return list.map(function (g) { return g.name + ' (' + fmtBytes(g.size) + ')'; }).join(', '); }
   function fingerprinted(record) { return (record.given || []).length > 0 && record.given.every(function (g) { return !!g.sha256; }); }
   var knownSha = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -782,10 +817,25 @@
   /* The short result: what the file is, how many conversations, which dates, how many messages from each side.
      Everything else waits under "More about this file". */
   function shortLines(r) {
-    var kind = r.format === 'chatgpt' ? 'A ChatGPT chat file.' : r.format === 'openwebui' ? 'An Open WebUI chat file.' : 'A chat file with ChatGPT and Open WebUI conversations.';
+    var kind = { chatgpt: 'A ChatGPT chat file.', claude: 'A Claude chat file.', grok: 'A Grok chat file.', pasted: r.conversations > 1 ? 'Pasted chats.' : 'A pasted chat.', gemini: r.gemini && r.gemini.files > 1 ? C.fmtNum(r.gemini.files) + ' Gemini activity files, put together.' : 'A Gemini activity file.', openwebui: 'An Open WebUI chat file.' }[r.format] || 'A chat file with ' + r.formatLabel + '.';
     var span = r.first === null || r.first === undefined ? ', with no dates recorded.' : C.fmtDate(r.first, zone()) === C.fmtDate(r.last, zone()) ? ', on ' + C.fmtDate(r.first, zone()) + '.' : ', from ' + C.fmtDate(r.first, zone()) + ' to ' + C.fmtDate(r.last, zone()) + '.';
+    // several files from one app, or from more than one: all of them were read
+    var made = C.pastedFiles(S.loaded).filter(Boolean).length, n = r.given.length - made - r.noChatsIn.length;
+    if (n + made > 1 && r.format !== 'gemini' && r.format !== 'pasted') kind = made || r.format === 'mixed' ? 'Put together: ' + r.formatLabel + '.' : C.fmtNum(n) + kind.replace(/^An? /, ' ').replace(/file\.$/, 'files, put together.');
     var out = [kind, plural(r.conversations, 'conversation', 'conversations') + span,
       'Messages from you: ' + C.fmtNum(r.stewardMessages) + '. Messages from your AI: ' + C.fmtNum(r.beingMessages) + '.'];
+    if (r.gemini) {
+      var g = r.gemini, one = g.files === 1;
+      if (g.files > 1 && g.more) out.push('Putting the files together adds ' + plural(g.more, 'reply', 'replies') + '.');
+      if (g.noReply) out.push(C.fmtNum(g.noReply) + ' of your messages ' + (g.noReply === 1 ? 'has' : 'have') + ' no reply in ' + (one ? 'this file. Another Google download may hold more.' : 'these files.'));
+      if (g.unread) out.push('This page could not read ' + plural(g.unread, 'entry. It is', 'entries. They are') + ' missing from the list.');
+      out.push('Google does not say where one chat ends and the next begins. This page starts a new conversation after a gap of an hour or more, or when the Gem or notebook changes.');
+      if (g.gems.length) out.push((g.gems.length === 1 ? 'A Gem was used: ' : 'Gems were used: ') + g.gems.slice(0, 6).join(', ') + (g.gems.length > 6 ? ' and ' + C.fmtNum(g.gems.length - 6) + ' more' : '') + '. To see only ' + (g.gems.length === 1 ? 'its' : 'their') + ' chats, open More filters in The Library.');
+    }
+    if (r.gemini && r.zipOthers.some(function (z) { return !/gemini/i.test(z.name); })) out.push('The Google download also holds files that are not from Gemini. The saved folder keeps the download whole, so keep that folder private.');
+    if (r.sameTwice) out.push(plural(r.sameTwice, 'conversation was', 'conversations were') + ' in more than one file, and ' + (r.sameTwice === 1 ? 'is' : 'are') + ' listed once.');
+    if (r.grown) out.push(plural(r.grown, 'conversation goes', 'conversations go') + ' on longer in one of the files. The longer ' + (r.grown === 1 ? 'one is' : 'ones are') + ' listed.');
+    r.noChatsIn.forEach(function (n) { out.push('No chats were added from ' + n + '. The Claude file with your chats has a name that starts with "conversations".'); });
     if (r.missingNumbered.length) out.push('Numbered files not given: ' + r.missingNumbered.join(', ') + '.');
     return out;
   }
@@ -796,6 +846,8 @@
     short.textContent = '';
     shortLines(r).forEach(function (l) { short.appendChild(el('p', { text: l })); });
     $('report-more').open = false;
+    $('report-more-words').textContent = r.given.length > 1 ? 'More about these files' : 'More about this file';
+    $('add-file').hidden = $('paste-more').hidden = !!S.loadingExample || !!S.example;
     var dl = $('report-list');
     dl.textContent = '';
     function row(k, v) { dl.appendChild(el('dt', { text: k })); dl.appendChild(el('dd', { text: v })); }
@@ -805,6 +857,9 @@
     if (r.missingNumbered.length) row('Numbered files not given', r.missingNumbered.join(', '));
     row('Conversations', C.fmtNum(r.conversations) + (r.emptyConversations ? ', ' + C.fmtNum(r.emptyConversations) + ' with no messages' : ''));
     if (r.sameTwice) row('Given twice', plural(r.sameTwice, 'conversation was in two of the files given, the same in both, and is listed once', 'conversations were in two of the files given, the same in both, and are listed once'));
+    if (r.grown) row('Given twice, longer in one', plural(r.grown, 'conversation goes on longer in one of the files given, and the longer one is listed', 'conversations go on longer in one of the files given, and the longer ones are listed'));
+    if (r.gemini && r.gemini.activity) row('Other things Google lists', plural(r.gemini.activity, 'entry, such as a canvas made', 'entries, such as a canvas made'));
+    if (r.gemini && r.gemini.twoReplies) row('Messages with two different replies', C.fmtNum(r.gemini.twoReplies) + '. The longer is shown; the other is with the hidden messages.');
     if (r.differentTwice) row('Given twice, different', plural(r.differentTwice, 'conversation is in two of the files given, different in each, and both are listed', 'conversations are in two of the files given, different in each, and both are listed'));
     if (r.notConversations) row('Entries that were not conversations', plural(r.notConversations, 'entry was not a conversation and was skipped', 'entries were not conversations and were skipped'));
     row('Dates', C.dateRange(r.first, r.last, zone()));
@@ -996,7 +1051,7 @@
       convs = convs.filter(function (c) { return S.searchIndex[c.key].indexOf(q) >= 0; });
     }
     var af = activeFilters();
-    if (filtersSet()) convs = convs.filter(function (c) { return C.matchesFilters(c, factsOf(c), af); });
+    if (filtersSet()) convs = convs.filter(function (c) { return C.matchesFilters(c, factsOf(c), af) && (!S.filters.ticked || !!S.chosen[c.key] === (S.filters.ticked === 'yes')); });
     return convs;
   }
 
@@ -1009,8 +1064,12 @@
     if (!S.loaded) return;
     var list = $('conv-list');
     list.textContent = '';
+    if (S.stretch && S.stretch.of !== S.loaded) S.stretch = null; // another history was opened
     var convs = listOrder();
     S.order = convs.map(function (c) { return c.key; });
+    var picking = S.stretch && !S.stretch.done ? S.stretch : null;
+    // where it ends can be picked only while its start is in the list shown
+    var pickable = !!picking && (!picking.first || S.order.indexOf(picking.first) >= 0);
     convs.slice(0, S.shown).forEach(function (c, i) {
       var facts = factsOf(c), count = facts.messages, t = facts;
       var models = Object.keys(facts.models);
@@ -1019,14 +1078,21 @@
       box.checked = !!S.chosen[c.key];
       box.addEventListener('change', function () { setChosen(c.key, box.checked); });
       var meta = C.dateRange(t.first, t.last, zone()) + ' | ' + plural(count, 'message', 'messages') + (models.length ? ' | ' + models.join(', ') : '') +
-        (c.group && c.group.kind === 'project' ? ' | in a project' : c.group && c.group.kind === 'gpt' ? ' | in a custom GPT' : '');
-      list.appendChild(el('li', null, [
+        (c.format === 'pasted' ? ' | pasted' + (c.app ? ' from ' + c.app : '') : '') +
+        (c.group && c.group.name ? ' | ' + KIND_WORD[c.group.kind] + ' "' + c.group.name + '"' : c.group && c.group.kind === 'project' ? ' | in a project' : c.group && c.group.kind === 'gpt' ? ' | in a custom GPT' : '');
+      var starts = !!picking && picking.first === c.key;
+      var read = el('button', { type: 'button', cls: 'button small read', text: 'Read', 'aria-label': 'Read ' + c.title, 'data-key': c.key, onclick: function () { openReader(c.key); } });
+      if (c.format === 'pasted' && !S.example && !picking) read = el('span', { cls: 'row-acts' }, [el('button', { type: 'button', cls: 'button small', text: 'Edit', 'aria-label': 'Edit ' + c.title, onclick: function () { correctPasted(c.key); } }), read]);
+      var word = picking && picking.first ? 'To here' : 'From here';
+      list.appendChild(el('li', starts ? { cls: 'starts' } : null, [
         box,
         el('label', { for: id, cls: 'title' }, [c.title,
           // the tag says what it means when pointed at
           c.branchPoints ? el('span', { cls: 'tag', text: 'Has other versions', title: 'Some messages were edited or answered again. Read shows each version.' }) : null,
-          hasCuts(c.key) ? el('span', { cls: 'tag', text: 'Some left out' }) : null]),
-        el('button', { type: 'button', cls: 'button small read', text: 'Read', 'aria-label': 'Read ' + c.title, 'data-key': c.key, onclick: function () { openReader(c.key); } }),
+          hasCuts(c.key) ? el('span', { cls: 'tag', text: 'Some left out' }) : null,
+          starts ? el('span', { cls: 'tag', text: 'Starts here' }) : null]),
+        !pickable || starts ? read : el('span', { cls: 'row-acts' }, [
+          el('button', { type: 'button', cls: 'button small', text: word, 'aria-label': word + ', ' + c.title, onclick: function () { pickStretch(c.key); } }), read]),
         el('div', { cls: 'meta', text: meta })
       ]));
     });
@@ -1037,8 +1103,62 @@
     $('select-all').textContent = narrowed ? 'Select all ' + C.fmtNum(shownCount) + ' shown' : 'Select all';
     $('select-none').textContent = narrowed ? 'Select none of the ' + C.fmtNum(shownCount) + ' shown' : 'Select none';
     renderFilters();
+    renderStretch();
     updateCount();
   }
+
+  /* A stretch of the list: the first one, then the last, and every conversation shown between them is ticked. */
+  function shortTitle(key) {
+    var c = S.loaded.conversations.filter(function (x) { return x.key === key; })[0], t = c ? c.title : '';
+    return '"' + (t.length > 50 ? t.slice(0, 49) + '...' : t) + '"';
+  }
+
+  function renderStretch() {
+    var bar = $('stretch-bar'), s = S.stretch;
+    $('pick-stretch').hidden = (!!s && !s.done) || S.loaded.conversations.length < 2;
+    bar.hidden = !s;
+    bar.textContent = '';
+    if (!s) return;
+    var line = s.done ? (s.done.keys.length ? 'Selected ' + C.fmtNum(s.done.keys.length) + (s.done.more ? ' more' : '') + (s.done.keys.length === 1 ? ' conversation' : ' conversations') : 'All of these were selected already') + ', from ' + shortTitle(s.done.from) + ' to ' + shortTitle(s.done.to) + '.'
+      : !s.first ? 'Press From here where you want to start.' + (S.search.trim() || filtersSet() ? ' Only conversations shown in this list are selected.' : '')
+      : S.order.indexOf(s.first) < 0 ? 'The range starts at ' + shortTitle(s.first) + ', which is not in the list shown. Clear the search and filters to pick where it ends.'
+      : 'The range starts at ' + shortTitle(s.first) + '. Press To here on the last conversation.';
+    bar.appendChild(el('span', { text: line }));
+    if (s.done && !s.done.keys.length) return;
+    bar.appendChild(el('button', { type: 'button', cls: 'button small', id: 'stretch-stop', text: s.done ? 'Undo' : 'Cancel', onclick: s.done ? undoStretch : function () { setStretch(null, 'pick-stretch'); } }));
+  }
+
+  // the list is drawn again: it stays where it was scrolled to, and focus goes to what comes next
+  function setStretch(value, focusOn) {
+    var list = $('conv-list'), at = list.scrollTop;
+    S.stretch = value;
+    renderList();
+    list.scrollTop = at;
+    var to = focusOn && focusOn.key ? list.querySelector && list.querySelector('.starts .read') : focusOn && $(focusOn);
+    if (to && to.focus) to.focus({ preventScroll: true });
+  }
+
+  function pickStretch(key) {
+    var s = S.stretch;
+    if (!s || s.done) return;
+    if (!s.first) { setStretch({ of: S.loaded, first: key }, { key: key }); return; }
+    var a = S.order.indexOf(s.first), b = S.order.indexOf(key);
+    if (a < 0 || b < 0) return;
+    // picked from the bottom up, it is the same stretch
+    var span = S.order.slice(Math.min(a, b), Math.max(a, b) + 1), keys = span.filter(function (k) { return !S.chosen[k]; });
+    keys.forEach(function (k) { S.chosen[k] = true; });
+    clearLibraryResult();
+    setStretch({ of: S.loaded, done: { keys: keys, more: keys.length < span.length, from: span[0], to: span[span.length - 1] } }, keys.length ? 'stretch-stop' : 'pick-stretch');
+  }
+
+  function undoStretch() {
+    S.stretch.done.keys.forEach(function (k) { delete S.chosen[k]; });
+    clearLibraryResult();
+    setStretch(null, 'pick-stretch');
+  }
+
+  // any other change to the ticks ends what Undo could take back
+  function endStretchUndo() { if (S.stretch && S.stretch.done) { S.stretch = null; renderStretch(); } }
 
   function updateCount() {
     var n = 0;
@@ -1046,12 +1166,12 @@
     var total = S.loaded.conversations.length;
     var listed = Math.min(S.shown, S.order.length);
     $('chosen-count').textContent = C.fmtNum(S.order.length) + ' shown of ' + C.fmtNum(total) +
-      (listed < S.order.length ? ' (' + C.fmtNum(listed) + ' on screen)' : '') + '. ' + C.fmtNum(n) + ' chosen.';
+      (listed < S.order.length ? ' (' + C.fmtNum(listed) + ' on screen)' : '') + '. ' + C.fmtNum(n) + ' selected.';
   }
 
   /* ------------------------------------------------------------ filters */
 
-  var KIND_WORD = { project: 'project', gpt: 'custom GPT', folder: 'folder' };
+  var KIND_WORD = { project: 'project', gpt: 'custom GPT', folder: 'folder', gem: 'Gem', notebook: 'Notebook' };
 
   function option(value, text) { var o = el('option', { value: value, text: text }); return o; }
 
@@ -1070,7 +1190,8 @@
       $('f-model-field').hidden = !models.length;
       var fg = $('f-group'); fg.textContent = '';
       var folders = groups.length && groups.every(function (g) { return g.kind === 'folder'; });
-      $('f-group-label').textContent = folders ? 'Folder' : 'Custom GPT or project';
+      var gems = groups.length && groups.every(function (g) { return g.kind === 'gem' || g.kind === 'notebook'; });
+      $('f-group-label').textContent = folders ? 'Folder' : gems ? 'Gem or notebook' : 'Custom GPT or project';
       fg.appendChild(option('', 'Any'));
       fg.appendChild(option(C.NO_GROUP, 'None'));
       groups.forEach(function (g) { fg.appendChild(option(g.id, C.groupLabel(g))); });
@@ -1110,7 +1231,7 @@
   }
 
   function syncFilterControls(dates) {
-    $('f-model').value = S.filters.model; $('f-group').value = S.filters.group;
+    $('f-model').value = S.filters.model; $('f-group').value = S.filters.group; $('f-ticked').value = S.filters.ticked;
     // the date boxes keep what was typed ("2025" stays "2025"); they are set only when the filters are reset
     if (dates) { $('f-from').value = S.filters.from; $('f-to').value = S.filters.to; }
   }
@@ -1118,11 +1239,12 @@
   function filtersLine() {
     var f = S.filters, parts = [];
     if (f.model) parts.push('model ' + f.model);
-    if (f.group === C.NO_GROUP) parts.push($('f-group-label').textContent === 'Folder' ? 'no folder' : 'no custom GPT or project');
+    if (f.group === C.NO_GROUP) parts.push($('f-group-label').textContent === 'Folder' ? 'no folder' : $('f-group-label').textContent === 'Gem or notebook' ? 'no Gem or notebook' : 'no custom GPT or project');
     else if (f.group) {
       var g = (S.groups || []).filter(function (x) { return x.id === f.group; })[0];
-      parts.push(g ? KIND_WORD[g.kind] + ' that begins with "' + (g.hint.length > 60 ? g.hint.slice(0, 59) + '...' : g.hint) + '"' : 'a group not in this file');
+      parts.push(g && g.name ? KIND_WORD[g.kind] + ' "' + g.name + '"' : g ? KIND_WORD[g.kind] + ' that begins with "' + (g.hint.length > 60 ? g.hint.slice(0, 59) + '...' : g.hint) + '"' : 'a group not in this file');
     }
+    if (f.ticked) parts.push(f.ticked === 'yes' ? 'selected' : 'not selected');
     var af = activeFilters();
     if (af.from) parts.push('from ' + af.from);
     if (af.to) parts.push('to ' + af.to);
@@ -1158,7 +1280,14 @@
 
   function setChosen(key, on) {
     if (on) S.chosen[key] = true; else delete S.chosen[key];
-    updateCount();
+    endStretchUndo();
+    if (S.loaded && S.filters.ticked) {
+      // the list shows only what is selected, or only what is not: the row goes, and focus goes to the one in its place
+      var list = $('conv-list'), at = list.scrollTop, row = S.order.indexOf(key);
+      renderList();
+      list.scrollTop = at;
+      if (lostFocus()) focusFirst(['cv-' + Math.min(row, S.order.length - 1), 'f-ticked']);
+    } else updateCount();
     clearLibraryResult();
   }
 
@@ -1226,8 +1355,240 @@
     if (lostFocus()) focusFirst(['try-example']); // the bar and its button are gone
   }
 
+  /* ------------------------------------------------------------ files added to the open history */
+
+  /* The history read again with more files (or with one of them replaced or taken away). Ticks, choices and cuts stay with
+     every conversation that reads the same as before; one that changed starts unticked, and that is said. */
+  function sameWords(a, b) {
+    var x = Object.keys(a.nodes), y = Object.keys(b.nodes);
+    return x.length === y.length && x.every(function (k) {
+      var m = a.nodes[k].msg, n = b.nodes[k] && b.nodes[k].msg;
+      return !!b.nodes[k] && a.nodes[k].parent === b.nodes[k].parent && (m ? !!n && m.text === n.text && m.role === n.role : !n);
+    });
+  }
+  /* What was left out of a pasted chat, found again in it after an edit: a message with the same words, at the same place or
+     at the only place that has them. Returns {cuts, lost}: lost when something left out has no such message now. */
+  function cutsMoved(was, now, cc) {
+    var out = { leftOut: {}, parts: [] }, lost = false, any = false;
+    function text(c, id) { return c.nodes[id] && c.nodes[id].msg ? c.nodes[id].msg.text : null; }
+    function place(id) {
+      var t = text(was, id);
+      if (t === null) return null;
+      if (text(now, id) === t && Object.keys(was.nodes).length === Object.keys(now.nodes).length) return id;
+      function all(c) { return Object.keys(c.nodes).filter(function (k) { return text(c, k) === t; }); }
+      var here = all(now);
+      return here.length === 1 && all(was).length === 1 ? here[0] : null;
+    }
+    Object.keys((cc && cc.leftOut) || {}).forEach(function (id) { if (!cc.leftOut[id]) return; var to = place(id); any = true; if (to) out.leftOut[to] = true; else lost = true; });
+    ((cc && cc.parts) || []).forEach(function (p) { var to = place(p.node); any = true; if (to) out.parts.push(Object.assign({}, p, { node: to })); else lost = true; });
+    return { cuts: any ? out : null, lost: lost };
+  }
+  async function readAgain(files, tickId) {
+    var status = $('load-status'), before = S.loaded, base = status.textContent, loaded;
+    try {
+      loaded = await C.loadExport(files, async function (step, name) { status.textContent = step === 'zip' ? 'Reading the ZIP file' : 'Reading ' + name; await tick(); });
+    } catch (e) {
+      status.textContent = base;
+      showAlert(notReadLine('The file added', e && e.savedFolder ? 'This is a ZIP saved by this page' : plainError(e)), true);
+      return false;
+    }
+    if (S.loaded !== before) return false;
+    var old = {}, lost = [], again = false;
+    before.conversations.forEach(function (c) { old[c.key] = c; });
+    var same = {}, wasChosen = S.chosen, wasCuts = S.cuts;
+    loaded.conversations.forEach(function (c) { if (old[c.key] && sameWords(old[c.key], c)) same[c.key] = true; });
+    ['chosen', 'choices', 'cuts'].forEach(function (f) {
+      var kept = {};
+      Object.keys(S[f]).forEach(function (k) {
+        if (same[k]) kept[k] = S[f][k];
+        else if (f === 'chosen' && S.chosen[k] && !(tickId && old[k] && old[k].id === tickId)) lost.push(old[k] ? old[k].title : k);
+      });
+      S[f] = kept;
+    });
+    // the chat just pasted is selected; one that was edited keeps its choice and what was left out of it, message by message
+    if (tickId) loaded.conversations.forEach(function (c) {
+      if (c.id !== tickId || same[c.key]) return;
+      var was = before.conversations.filter(function (x) { return x.id === tickId; })[0];
+      if (!was) { S.chosen[c.key] = true; return; }
+      var moved = cutsMoved(was, c, wasCuts[was.key]);
+      if (moved.cuts) S.cuts[c.key] = moved.cuts;
+      if (moved.lost) again = true; else if (wasChosen[was.key]) S.chosen[c.key] = true;
+    });
+    S.loaded = loaded; S.loadedName = fileList(files); S.hashes = {}; S.searchIndex = null; S.stretch = null; S.rangeStart = null; S.cutOpen = null; S.shown = PAGE;
+    status.textContent = '';
+    var names3 = lost.slice(0, 3).map(function (t) { return '"' + (t.length > 50 ? t.slice(0, 49) + '...' : t) + '"'; });
+    if (lost.length > 3) names3.push(C.fmtNum(lost.length - 3) + ' more');
+    showAlert(again ? 'Please read this chat again, and select it if you want it in the Library. Some words you left out may be back.'
+      : lost.length ? plural(lost.length, 'selected conversation has', 'selected conversations have') + ' changed with the file added, and ' + (lost.length === 1 ? 'is' : 'are') + ' not selected now: ' + listAnd(names3) + '. Read ' + (lost.length === 1 ? 'it' : 'them') + ' again, and select what you want.' : '', true);
+    renderReport(); renderList(); clearLibraryResult(); syncSaveOff();
+    loaded.hashing = hashGiven(loaded, ''); S.hashing = loaded.hashing;
+    if (!$('step-save').hidden) showFound();
+    return true;
+  }
+  function givenBlobs() { return S.loaded.given.map(function (g) { return g.blob; }); }
+
+  /* ------------------------------------------------------------ a chat pasted by hand */
+
+  // P stays while the box is closed, so nothing pasted is lost by closing it; it is emptied once the chat is added
+  var P = null;
+  function newPaste() { return { id: 'pasted-' + Array.from({ length: 4 }, function () { return LM.randomInt(0x10000).toString(16).padStart(4, '0'); }).join(''), messages: null, left: [], how: null, undo: [], split: null, open: {}, file: null, of: null, read: null, names: null }; }
+  function pasteNames() { return $('paste-you').value.trim() + '\n' + $('paste-ai').value.trim(); }
+  function pasteEditing() { return !!P && P.file !== null; }
+
+  function openPaste(text, title) {
+    if (S.example) closeExample();
+    if (!P || text !== undefined) {
+      P = newPaste();
+      $('paste-text').value = text || ''; $('paste-title').value = title || ''; $('paste-app').value = ''; $('paste-day').value = '';
+      $('paste-you').value = $('steward-name').value; $('paste-ai').value = $('being-name').value;
+    }
+    pasteSay('');
+    renderPaste();
+    var d = $('paste-box');
+    if (!d.open) { if (d.showModal) d.showModal(); else d.open = true; }
+    $(P.messages ? 'paste-title' : 'paste-text').focus();
+  }
+  function pasteSay(t) { $('paste-status').textContent = t; $('paste-status').hidden = !t; }
+
+  async function correctPasted(key) {
+    var c = byKey(key), rec;
+    try { rec = JSON.parse(await S.loaded.given[c.file].blob.text()); } catch (e) { return; }
+    P = newPaste();
+    P.id = rec.id; P.file = c.file; P.of = S.loaded; P.read = rec.pasted || '';
+    $('paste-you').value = $('steward-name').value; $('paste-ai').value = $('being-name').value; P.names = pasteNames();
+    P.messages = rec.messages.map(function (m) { return { who: m.who, lines: m.text.split('\n') }; });
+    $('paste-text').value = P.read; $('paste-title').value = rec.title; $('paste-app').value = rec.app; $('paste-day').value = rec.day;
+    openPaste();
+  }
+
+  function findSpeakers() {
+    var text = $('paste-text').value;
+    if (!text.trim()) { pasteSay('Paste the chat in the box first.'); $('paste-text').focus(); return; }
+    // the same text and names as before: what was put right by hand stays
+    if (!P.messages || P.read !== text || P.names !== pasteNames()) {
+      if (P.messages && (P.undo.length || pasteEditing()) && typeof window.confirm === 'function' && !window.confirm('Find who spoke again? What you put right by hand is replaced.')) return;
+      var g = C.guessSpeakers(text, { you: $('paste-you').value, ai: $('paste-ai').value });
+      if (!g.messages.length) { pasteSay('This text holds only names and buttons.'); return; }
+      P.messages = g.messages; P.left = g.left; P.how = g.how; P.read = text; P.names = pasteNames(); P.guessed = true; P.undo = []; P.split = null; P.open = {};
+      if (!$('paste-title').value.trim()) {
+        var first = g.messages[0].lines[0].trim();
+        $('paste-title').value = first.length > 60 ? first.slice(0, 59).replace(/[\ud800-\udbff]$/, '') + '...' : first;
+      }
+    }
+    pasteSay('');
+    P.back = false;
+    renderPaste();
+    $('paste-title').focus();
+  }
+
+  function pasteChange(fn, focusAt) {
+    P.undo.push(P.messages.map(function (m) { return { who: m.who, lines: m.lines }; }));
+    fn(P.messages);
+    P.split = null; P.open = {};
+    renderPaste(focusAt);
+  }
+  function other(who) { return who === 'you' ? 'ai' : 'you'; }
+  function joinInto(list, i) { list[i - 1] = { who: list[i - 1].who, lines: list[i - 1].lines.concat([''], list[i].lines) }; list.splice(i, 1); }
+  function splitAt(i, line) {
+    pasteChange(function (list) {
+      var m = list[i], rest = { who: other(m.who), lines: C.trimLines(m.lines.slice(line)) };
+      list.splice(i, 1, { who: m.who, lines: C.trimLines(m.lines.slice(0, line)) }, rest);
+      // the message after it is by the same speaker: the piece just cut off belongs to it
+      if (list[i + 2] && list[i + 2].who === rest.who) joinInto(list, i + 2);
+    }, i + 1);
+  }
+
+  function renderPaste(focusAt) {
+    var step2 = !!P.messages && !P.back, edit = pasteEditing();
+    $('h-paste').textContent = edit ? 'Edit a pasted chat' : 'Paste a chat';
+    $('paste-close').textContent = edit ? 'Cancel' : 'Close';
+    $('paste-step-text').hidden = step2; $('paste-step-who').hidden = !step2;
+    $('paste-find').hidden = step2; $('paste-add').hidden = !step2; $('paste-back').hidden = !step2;
+    $('paste-remove').hidden = !step2 || P.file === null || !S.loaded || S.loaded.given.length < 2;
+    $('paste-add').textContent = edit ? 'Keep the changes' : 'Add this chat';
+    if (!step2) return;
+    var nm = { you: $('steward-name').value.trim() || 'You', ai: $('being-name').value.trim() || 'Your AI' };
+    var n = P.messages.length, buttons = P.left.length;
+    $('paste-found').textContent = (P.how || n > 1 ? plural(n, 'message', 'messages') + '. ' + (edit && !P.guessed ? '' : 'This is a first guess. ') + 'Check who spoke, and where each message starts. If one holds words from both of you, press Split.'
+      : P.messages[0].lines.filter(function (l) { return l.trim(); }).length > 1 ? 'Nothing in the text says who spoke. Press Split to mark where each message starts.'
+      : 'Choose who said this. If it holds two messages, go back and start the second on a new line.');
+    $('paste-left').hidden = !buttons;
+    $('paste-left-words').textContent = plural(buttons, 'name or button of the app was', 'names and buttons of the app were') + ' left out';
+    $('paste-left-list').textContent = P.left.map(function (l) { return l.trim(); }).join('\n');
+    $('paste-undo').hidden = !P.undo.length;
+    var box = $('paste-messages'), at = $('paste-body').scrollTop;
+    box.textContent = '';
+    P.messages.forEach(function (m, i) {
+      var splitting = P.split === i, num = i + 1;
+      var who = ['you', 'ai'].map(function (w) {
+        return el('button', { type: 'button', cls: 'button small' + (m.who === w ? ' primary' : ''), text: nm[w], 'aria-pressed': m.who === w ? 'true' : 'false', 'aria-label': 'Message ' + num + ' is by ' + nm[w],
+          onclick: function () { if (m.who !== w) pasteChange(function (l) { l[i] = { who: w, lines: m.lines }; }, i); } });
+      });
+      var words = [];
+      m.lines.forEach(function (l, k) { if (l.trim()) words.push(k); });
+      var acts = [];
+      if (words.length > 1) acts.push(el('button', { type: 'button', cls: 'button small', text: splitting ? 'Cancel the split' : 'Split', 'aria-label': (splitting ? 'Cancel the split of' : 'Split') + ' message ' + num,
+        onclick: function () { P.split = splitting ? null : i; renderPaste(i); } }));
+      if (i > 0) acts.push(el('button', { type: 'button', cls: 'button small', text: 'Join to the one above', 'aria-label': 'Join message ' + num + ' to the one above', onclick: function () { pasteChange(function (l) { joinInto(l, i); }, i - 1); } }));
+      var card = el('article', { cls: 'msg pm ' + (m.who === 'you' ? 'steward' : 'being'), 'aria-label': 'Message ' + num, tabindex: '-1' }, [el('div', { cls: 'actions' }, who.concat(acts))]);
+      if (splitting) card.appendChild(el('p', { cls: 'nt', text: 'Press New message where the next message starts.' }));
+      var all = splitting || P.open[i] || words.length <= 9;
+      words.forEach(function (k, w) {
+        if (!all && w === 4) card.appendChild(el('button', { type: 'button', cls: 'button small quiet', text: 'Show ' + C.fmtNum(words.length - 8) + ' more lines', onclick: function () { P.open[i] = true; renderPaste(i); } }));
+        if (!all && w >= 4 && w < words.length - 4) return;
+        card.appendChild(el('div', { cls: 'pl' }, [
+          splitting && w > 0 ? el('button', { type: 'button', cls: 'button small', text: 'New message', 'aria-label': 'New message starts at: ' + m.lines[k].slice(0, 60), onclick: function () { splitAt(i, k); } }) : null,
+          el('div', { cls: 'text', text: m.lines[k] })]));
+      });
+      box.appendChild(card);
+      if (focusAt === i) P.focus = card;
+    });
+    $('paste-body').scrollTop = at;
+    if (P.focus && P.focus.focus) { P.focus.focus({ preventScroll: true }); if (P.focus.scrollIntoView) P.focus.scrollIntoView({ block: 'nearest' }); }
+    P.focus = null;
+  }
+
+  async function addPasted() {
+    if (pasteEditing() && P.of !== S.loaded) { pasteSay('That chat is no longer open. Nothing was changed.'); return false; }
+    var day = $('paste-day').value.trim();
+    if (day && !C.goodDay(day)) { pasteSay('Write the date like 2026-03-01, or leave it empty.'); $('paste-day').focus(); return false; }
+    var text = C.pastedChat({ id: P.id, title: $('paste-title').value.trim(), app: $('paste-app').value.trim(), day: day, pasted: P.read, messages: P.messages });
+    var taken = {}, n = 1, name;
+    if (S.loaded) S.loaded.given.forEach(function (g, i) { if (i !== P.file) taken[g.name] = true; });
+    do { name = 'pasted-chat-' + String(n++).padStart(3, '0') + '.json'; } while (taken[name]);
+    if (P.file !== null) name = S.loaded.given[P.file].name;
+    var file = new File([text], name, { type: 'application/json' }), ok, blobs;
+    freshPastes.add(file);
+    if (S.loaded) {
+      blobs = givenBlobs();
+      if (P.file === null) blobs.push(file); else blobs[P.file] = file;
+      ok = await readAgain(blobs, P.id);
+    } else ok = await loadFiles([file]);
+    if (!ok) { pasteSay('The chat was not added. ' + $('alert-text').textContent); return false; }
+    P = null;
+    $('paste-text').value = '';
+    $('paste-box').close();
+    if (lostFocus()) focusFirst(['select-all', 'to-library']); // the button pressed may have been drawn again
+    return true;
+  }
+  async function removePasted() {
+    if (P.of !== S.loaded) { pasteSay('That chat is no longer open. Nothing was changed.'); return; }
+    if (typeof window.confirm === 'function' && !window.confirm('Take this pasted chat out? The text pasted for it goes with it.')) return;
+    if (await readAgain(givenBlobs().filter(function (b, i) { return i !== P.file; }))) { P = null; $('paste-text').value = ''; $('paste-box').close(); }
+  }
+  /* Closing the box keeps a new paste for later. An edit ends there, and nothing of it is kept. */
+  function closePaste() {
+    if (pasteEditing() && P.undo.length && typeof window.confirm === 'function' && !window.confirm('Leave this chat as it was? What you changed is not kept.')) return false;
+    if (pasteEditing()) { P = null; $('paste-text').value = ''; }
+    $('paste-box').close();
+    return true;
+  }
+  var TEXT_FILE = /\.(txt|md|markdown)$/i;
+  async function pasteFromFile(f) { openPaste(await f.text(), f.name.replace(TEXT_FILE, '')); }
+
   function setAll(on) {
     S.order.forEach(function (k) { if (on) S.chosen[k] = true; else delete S.chosen[k]; });
+    endStretchUndo();
     renderList();
     clearLibraryResult();
   }
@@ -1368,6 +1729,7 @@
         nt ? el('div', { cls: 'nt', text: 'Not shown as text: ' + nt }) : null
       ]);
       var content = renderMessageBody(m, pcs);
+      if (m.note) content.appendChild(el('div', { cls: 'nt', text: '[' + m.note + ']' }));
       if (left) art.appendChild(el('details', { cls: 'left-words' }, [el('summary', { text: 'Show the words' }), content]));
       else art.appendChild(content);
       art.appendChild(el('div', { cls: 'foot' }, [el('span', { cls: 'num', text: mNum(number) }), off ? ' | ' + off : null]));
@@ -1668,11 +2030,13 @@
     clearTimeout(summaryTimer);
     summaryTimer = setTimeout(renderSummary, 120);
   }
+  /* The files given that came from an app, by name: a chat pasted here is not a file the person chose. */
+  function exportNames() { var p = C.pastedFiles(S.loaded); return S.loaded.given.filter(function (g, i) { return !p[i]; }).map(function (g) { return g.name; }); }
   function summaryLines() {
     var o = libOptions();
     var lines = [];
     if (!S.loaded) lines.push('The Library: none. No chat file is open.');
-    else if (!o.chosen.length) lines.push('The Library: none. No conversations are chosen.');
+    else if (!o.chosen.length) lines.push('The Library: none. No conversations are selected.');
     else {
       var n = C.countLibrary(S.loaded.conversations, o);
       var leftParts = [];
@@ -1682,12 +2046,14 @@
       lines.push('The Library: ' + plural(n.conversations, 'conversation', 'conversations') + ', ' + plural(n.messages, 'message', 'messages') + left + '.');
     }
     if (S.loaded) {
-      var total = 0;
-      S.loaded.given.forEach(function (g) { total += g.size; });
-      if (total <= C.LARGE_EXPORT_BYTES) {
+      var total = C.exportBytes(S.loaded), kind = C.originalsKind(S.loaded), LEFT = ', including anything left out of the Library.';
+      if (total <= C.LARGE_EXPORT_BYTES && kind !== 'one') {
+        lines.push(kind === 'paste' ? 'The original: the text you pasted, whole' + LEFT : 'The originals: your files' + (kind === 'both' ? ' and the text you pasted' : '') + ', whole' + LEFT);
+      } else if (total <= C.LARGE_EXPORT_BYTES) {
         lines.push('The original: the whole chat file, all ' + plural(S.loaded.conversations.length, 'conversation', 'conversations') + ', including anything left out of the Library.');
       } else {
-        lines.push('The original: not inside, because of its size. Keep ' + S.loadedName + ' (' + fmtBytes(total) + ') separately.');
+        lines.push('The original: not inside, because of its size. Keep ' + exportNames().join(', ') + ' (' + fmtBytes(total) + ') separately.');
+        if (kind === 'both') lines.push('Inside: the text you pasted, whole.');
       }
     }
     if (S.loaded && o.chosen.length) {
@@ -1702,7 +2068,7 @@
     var hand = [];
     if (o.savedByHand.customInstructions) hand.push('custom instructions');
     if (o.savedByHand.savedMemories) hand.push('saved memories');
-    lines.push('Saved by hand: ' + (hand.length ? hand.join(', ') + '.' : 'nothing pasted.'));
+    if (hand.length) lines.push('Saved by hand: ' + hand.join(', ') + '.');
     return lines;
   }
   function renderSummary() {
@@ -1710,11 +2076,13 @@
     markSteps();
     // what the book leaves out, before Save; an export too large for the folder is not said to be in it
     var big = false;
-    if (S.loaded) { var tot = 0; S.loaded.given.forEach(function (g) { tot += g.size; }); big = tot > C.LARGE_EXPORT_BYTES; }
+    if (S.loaded) big = C.exportBytes(S.loaded) > C.LARGE_EXPORT_BYTES;
     $('book-holds').textContent = big ? 'The Library holds the words. Pictures and attached files are not in it, and your chat file is too large to go in the folder.'
-      : 'The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not tick. Keep the ZIP private.';
+      : 'The Library holds the words. Pictures and attached files are not in it. ' + { one: 'The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select.',
+        files: 'Your original files are kept whole in the ZIP, with every conversation, including ones you did not select.', paste: 'The text you pasted is kept whole in the ZIP, including anything you leave out.',
+        both: 'Your original files and the text you pasted are kept whole in the ZIP, including conversations you did not select.' }[C.originalsKind(S.loaded)] + ' Keep the ZIP private.';
     // by each save button: the ZIP is a private backup, when it holds the whole export
-    var backup = S.loaded && !big ? C.backupLine(S.movingIn.homes) : '';
+    var backup = S.loaded && !big ? C.backupLine(S.movingIn.homes, C.originalsKind(S.loaded)) : '';
     ['save-backup', 'save-backup-early', 'save-backup-moving', 'save-backup-further', 'save-backup-console'].forEach(function (id) { $(id).textContent = backup; $(id).hidden = !backup; });
     var lines = summaryLines();
     ['save-summary', 'save-summary-early', 'save-summary-moving', 'save-summary-further', 'save-summary-console'].forEach(function (id) {
@@ -1727,7 +2095,7 @@
   async function makeLibrary() {
     showAlert('');
     var o = libOptions();
-    if (!o.chosen.length) { $('library-status').textContent = 'No conversations are chosen.'; return; }
+    if (!o.chosen.length) { $('library-status').textContent = 'No conversations are selected.'; return; }
     $('library-status').textContent = 'Making the Library';
     await tick();
     var lib = C.makeLibrary(S.loaded.conversations, o);
@@ -1791,14 +2159,15 @@
       var snap = recordNow(o);
       var f = await making;
       download(f.blob, f.zipName);
+      if (o.loaded) o.loaded.given.forEach(function (g) { freshPastes.delete(g.blob); });
       S.folderId = f.record.folderId; // the next save of this folder keeps its id
       if (S.loaded === o.loaded && S.console === o.console) { S.savedNotes = { ci: o.savedByHand.customInstructions, mem: o.savedByHand.savedMemories }; markSaved(snap); }
       var notes = [];
-      if (!f.library && S.loaded) notes.push('No Library was made: no conversations are chosen.');
+      if (!f.library && S.loaded) notes.push('No Library was made: no conversations are selected.');
       if (!S.loaded) {
         var holds = ['a Read me'];
         if (o.savedByHand.customInstructions || o.savedByHand.savedMemories) holds.push('the pasted text');
-        if (Object.keys(o.checklist).some(function (k) { return o.checklist[k]; })) holds.push('the ticks');
+        if (Object.keys(o.checklist).some(function (k) { return o.checklist[k]; })) holds.push('the checklist');
         notes.push('It holds ' + (holds.length > 1 ? holds.slice(0, -1).join(', ') + ' and ' + holds[holds.length - 1] : holds[0]) + '.');
         notes.push('No chat file is in it.');
       }
@@ -1818,7 +2187,7 @@
   /* While a saved folder waits for its own chat file, nothing can be saved: the line says what is needed. */
   function waitingLine() {
     var r = !S.loaded && S.pendingRestore;
-    return r ? 'Saving is off until the chat file of this folder is chosen: ' + r.given.map(function (g) { return g.name; }).join(', ') + '.' : '';
+    return r ? 'Saving is off until the chat file of this folder is chosen: ' + r.given.filter(function (g) { return !(r.__held || []).some(function (h) { return h.name === g.name && h.sha256 === g.sha256; }); }).map(function (g) { return g.name; }).join(', ') + '.' : '';
   }
   function syncSaveOff() {
     var off = !!waitingLine();
@@ -1841,7 +2210,7 @@
     var status = $('save-status');
     if (waitingLine()) { status.textContent = waitingLine(); return null; }
     if (!S.loaded) { status.textContent = 'No chat file is open.'; return null; }
-    if (!libOptions().chosen.length) { status.textContent = 'No conversations are chosen.'; return null; }
+    if (!libOptions().chosen.length) { status.textContent = 'No conversations are selected.'; return null; }
     if (!S.library) await makeLibrary();
     var lines = summaryLines();
     var f = await saveFolder('save-status');
@@ -1852,7 +2221,7 @@
   /* Look at the book first: makes the Library if it is not made, then opens the book in a new tab. Saves nothing. */
   async function lookAtBook() {
     if (!S.loaded) return;
-    if (!libOptions().chosen.length) { $('save-status').textContent = 'No conversations are chosen.'; return; }
+    if (!libOptions().chosen.length) { $('save-status').textContent = 'No conversations are selected.'; return; }
     if (!S.library || !S.bookUrl) await makeLibrary();
     if (S.bookUrl) window.open(S.bookUrl, '_blank', 'noopener');
   }
@@ -1871,8 +2240,8 @@
     $('save-status').textContent = ''; // said once, on this card
     // two ZIPs may sit side by side in Downloads: the saved file is told apart from the chat file by name
     // the example has no chat file the person chose
-    var chat = S.loaded && !S.example ? S.loaded.given.map(function (g) { return g.name; }).join(', ') : '';
-    $('done-find').textContent = ['Find ' + f.zipName + '.', chat ? 'It is not the chat file you chose, ' + chat + '.' : null, 'Most browsers put saved files in the Downloads folder. This page cannot see which folder yours used.'].filter(Boolean).join(' ');
+    var chats = S.loaded && !S.example ? exportNames() : [];
+    $('done-find').textContent = ['Find ' + f.zipName + '.', chats.length ? (chats.length === 1 ? 'It is not the chat file you chose, ' : 'It is not one of the chat files you chose: ') + chats.join(', ') + '.' : null, 'Most browsers put saved files in the Downloads folder. This page cannot see which folder yours used.'].filter(Boolean).join(' ');
     $('done-unzip').textContent = 'Unzip it. On Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file. A folder named ' + f.folder + ' appears.';
     $('done-open').textContent = 'In that folder, open Library.html. It opens in your web browser. (On Windows it may be one folder further in, in a second folder named ' + f.folder + '.)';
     $('open-saved-book').hidden = !S.saved.bookUrl;
@@ -1893,7 +2262,7 @@
   function ensureLibrary() {
     if (!S.loaded) return 'No chat file is open.';
     var o = libOptions();
-    if (!o.chosen.length) return 'No conversations are chosen yet.';
+    if (!o.chosen.length) return 'No conversations are selected yet.';
     if (!S.library) { S.library = C.makeLibrary(S.loaded.conversations, o); S.movingCounts = null; }
     return '';
   }
@@ -2245,7 +2614,7 @@
     if (CON.ownOn(st)) out.push('The Console: the one you already have, as Console.md, kept as you gave it (' + plural(st.own.text.length, 'character', 'characters') + ').');
     else if (st.mode === 'own') { /* the box is empty: no Console is saved, and the one made here waits */ }
     else if (!st.made) out.push('The Console: not made yet. Its answers are kept.');
-    else if (!o.chosen.length) out.push('The Console: not saved, because no conversations are chosen.');
+    else if (!o.chosen.length) out.push('The Console: not saved, because no conversations are selected.');
     else {
       var r = CON.make(st, Object.assign(conEnv(), { home: 'chatapp', homeFiles: {} }));
       if (r.missing) out.push('The Console: not saved, because a name is missing.');
@@ -2443,7 +2812,7 @@
     var ok = !!S.loaded && libOptions().chosen.length > 0;
     $('con-none').hidden = ok;
     $('con-body').hidden = !ok;
-    $('con-none-line').textContent = S.loaded ? 'No conversations are chosen yet.' : 'No chat file is open.';
+    $('con-none-line').textContent = S.loaded ? 'No conversations are selected yet.' : 'No chat file is open.';
     if (!ok) return;
     if (S.example && !S.example.consoleFilled) { S.example.consoleFilled = true; exampleConsole().then(function () { conChanged(); }); }
     $('con-example-line').hidden = !S.example;
@@ -2843,6 +3212,7 @@
 
     $('try-example').addEventListener('click', openExample);
     $('example-close').addEventListener('click', closeExample);
+    $('start-over').addEventListener('click', function () { return startOver(); });
     $('open-guide').addEventListener('click', function () { var d = $('guide-box'); if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); $('guide-close').focus(); });
     $('guide-close').addEventListener('click', function () { $('guide-box').close(); });
     [['ta-ci', 'ck-ci'], ['ta-mem', 'ck-mem']].forEach(function (pair) {
@@ -2870,6 +3240,26 @@
     $('sort').addEventListener('change', function () { S.shown = PAGE; renderList(); });
     $('f-model').addEventListener('change', function () { setFilter('model', $('f-model').value); });
     $('f-group').addEventListener('change', function () { setFilter('group', $('f-group').value); });
+    $('f-ticked').addEventListener('change', function () { setFilter('ticked', $('f-ticked').value); });
+    ['paste-chat', 'paste-more'].forEach(function (id) { $(id).addEventListener('click', function () { openPaste(); }); });
+    $('paste-close').addEventListener('click', closePaste);
+    $('paste-box').addEventListener('cancel', function (e) { e.preventDefault(); closePaste(); });
+    $('paste-find').addEventListener('click', findSpeakers);
+    $('paste-back').addEventListener('click', function () { P.back = true; pasteSay(''); renderPaste(); $('paste-text').focus(); });
+    $('paste-add').addEventListener('click', function () { return addPasted(); });
+    $('paste-remove').addEventListener('click', function () { return removePasted(); });
+    $('paste-swap').addEventListener('click', function () { pasteChange(function (l) { l.forEach(function (m, i) { l[i] = { who: other(m.who), lines: m.lines }; }); }); });
+    $('paste-undo').addEventListener('click', function () { P.messages = P.undo.pop(); P.split = null; P.open = {}; renderPaste(); $(P.undo.length ? 'paste-undo' : 'paste-swap').focus(); });
+    $('paste-file').addEventListener('change', function () { var f = $('paste-file').files[0]; if (f) pasteFromFile(f); $('paste-file').value = ''; });
+    // the files already given are read again together with the new ones
+    $('add-file').addEventListener('click', function () { $('pick-more').click(); });
+    $('pick-more').addEventListener('change', function () {
+      var more = Array.prototype.slice.call($('pick-more').files || []);
+      if (more.length === 1 && TEXT_FILE.test(more[0].name)) pasteFromFile(more[0]);
+      else if (more.some(function (f) { return TEXT_FILE.test(f.name); })) showAlert('Text files are opened one at a time, with Paste a chat.', true);
+      else if (more.length && S.loaded) readAgain(givenBlobs().concat(more));
+      $('pick-more').value = '';
+    });
     ['from', 'to'].forEach(function (k) {
       var box = $('f-' + k);
       box.addEventListener('input', function () { dateBox(k, false); });
@@ -2878,6 +3268,7 @@
     $('clear-filters').addEventListener('click', clearFilters);
     $('select-all').addEventListener('click', function () { setAll(true); });
     $('select-none').addEventListener('click', function () { setAll(false); });
+    $('pick-stretch').addEventListener('click', function () { if (S.loaded) setStretch({ of: S.loaded, first: null }, 'stretch-stop'); });
     // focus goes to the first conversation just shown (Show more may now be hidden)
     $('show-more').addEventListener('click', function () { var was = S.shown; S.shown += PAGE; renderList(); focusFirst(['cv-' + was, 'show-more']); });
 
@@ -2937,7 +3328,8 @@
     // cards: a control whose state a save writes cannot be left out, the checklist's boxes included
     ['input', 'change'].forEach(function (t) { document.addEventListener(t, updateSummary); });
     window.addEventListener('beforeunload', function (e) {
-      if (unsavedNow()) { e.preventDefault(); e.returnValue = ''; }
+      if (leaving) return;
+      if (unsavedNow() || (P && (P.messages || $('paste-text').value.trim()))) { e.preventDefault(); e.returnValue = ''; }
     });
   }
 
@@ -2955,5 +3347,6 @@
     summaryLines: summaryLines, startFromAddress: startFromAddress, saveBook: saveBook, lookAtBook: lookAtBook, readDate: readDate, renderMoving: renderMoving, setMoving: setMoving,
     renderConsole: renderConsole, chooseConHome: chooseConHome, makeConsole: makeConsole, conAddRange: conAddRange, conEnv: function () { return conEnv(); }, conQuotes: function () { return conQuotes(); },
     // the Passport form's fields, for the checks
+    startOver: startOver, readAgain: readAgain, openPaste: openPaste, addPasted: addPasted, correctPasted: correctPasted, paste: function () { return P; },
     passportFields: ppEls, setChosen: setChosen, unsavedLine: unsavedLine, unsavedNow: unsavedNow };
 })();

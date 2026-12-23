@@ -173,5 +173,5 @@ test('8: the guide says "On the page, press Choose my chat file"; the Console is
   const g = fs.readFileSync(path.join(__dirname, '..', 'src', 'guide-body.html'), 'utf8');
   assert.ok(g.includes('On the page, press Choose my chat file and select that file.'));
   assert.ok(!g.includes('On this page, choose Choose'));
-  assert.ok(g.includes('8. The Console (to keep talking with your AI)')); // the guide follows the step path
+  assert.ok(g.includes('12. The Console (to keep talking with your AI)')); // the guide follows the step path
 });

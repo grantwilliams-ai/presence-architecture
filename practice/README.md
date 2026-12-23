@@ -42,6 +42,26 @@ alchemical symbols such as 🜂), and (Open WebUI) a flat message list shorter t
 ZIP splits the list into `conversations-000.json` and `conversations-001.json` and also holds a 1-pixel picture and
 `README-practice.txt`.
 
+## practice-made-up-claude-export.zip and practice-made-up-grok-export.zip
+
+Made by `tools/make_practice_claude_grok.py`, which reads nothing else on the computer. Every word is invented filler.
+The shapes follow real exports (Claude, May to December 2026; Grok, May to October 2026). They test: a reply made again,
+an edited message, thinking, a tool that writes a file, a long paste with no name, a named file and a picture, a voice
+note, messages that come empty, Grok's two spellings of the sender, a named project, and a first message whose parent
+is not in the file.
+
+## practice-made-up-gemini-takeout-older.zip and practice-made-up-gemini-takeout-newer.zip
+
+Two made-up Google Takeout downloads of one account, made by `tools/make_practice_gemini.py`. Every word is invented
+filler. They test: a long list with no chats marked, a Gem and a notebook, prompts and replies only the older download
+holds, a reply neither holds, the same moment written in two offsets, the same words sent twice, attached files, and
+replies with a list, a table, code and a quotation.
+
+## practice-made-up-kimi-page.txt
+
+A made-up chat laid out as a Kimi page is when it is copied whole: "Edit, Copy, Share" under each of the person's messages, and
+nothing where a reply ends. Every word is invented filler.
+
 ## manifest.json
 
 The counts the tests check against: conversations, messages by role, conversations with branches, model names,

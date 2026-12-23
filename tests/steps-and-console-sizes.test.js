@@ -68,7 +68,7 @@ test('Moving in starts from the Console\'s home; a new choice there moves it unt
   await toMoving(a);
   assert.deepEqual(a.S.movingIn.homes, { nook: false, openWebUI: false, chatApp: true });
   assert.equal(a.get('mi-example-line').hidden, false);
-  assert.ok(PAGE.includes('>In the example, the home chosen in The Console is ticked, and its Console is made.</p>'));
+  assert.ok(PAGE.includes('>In the example, the home chosen in The Console is selected, and its Console is made.</p>'));
   // chosen on The Console: that home alone; chosen again: the tick moves
   const b = await example();
   b.ui.goStep('console');

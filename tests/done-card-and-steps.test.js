@@ -44,9 +44,9 @@ test('Save my Library is one press away with 300 conversations: the list scrolls
   assert.ok(focused && scrolled);
 });
 
-test('Open the Library (before saving): beside Save my Library; makes the Library if needed and opens it; saves nothing', async () => {
+test('Read it first (before saving): beside Save my Library; makes the Library if needed and opens it; saves nothing', async () => {
   const card = PAGE_HTML.slice(PAGE_HTML.indexOf('id="book-card"'), PAGE_HTML.indexOf('<details id="lib-advanced"'));
-  assert.ok(card.indexOf('id="save-book"') < card.indexOf('id="look-book">Open the Library<'));
+  assert.ok(card.indexOf('id="save-book"') < card.indexOf('id="look-book">Read it first<'));
   const s = screen();
   await s.ui.loadFiles([asFile(chatgptSet('old'), 'conversations.json')]);
   s.S.chosen[s.S.loaded.conversations[0].key] = true;
@@ -88,7 +88,7 @@ test('the step row: the extras sit apart under one label; the Life Map line and 
   assert.match(PAGE_HTML, /class="button small quiet" id="to-further"/, 'a quiet control');
   const g = fs.readFileSync(path.join(__dirname, '../src/guide-body.html'), 'utf8');
   // the guide's step 8 is Going further; it is step 10, after The Console and Moving in
-  assert.ok(g.includes('10. Going further (optional, not needed for the Library)') && g.includes('This page still sends nothing. It gives you the prompt') && g.includes('The page never rewrites a quote.'));
+  assert.ok(g.includes('14. Going further (optional, not needed for the Library)') && g.includes('This page still sends nothing. It gives you the prompt') && g.includes('The page never rewrites a quote.'));
 });
 
 test('the top says what the page is, and the steps are labelled', () => {

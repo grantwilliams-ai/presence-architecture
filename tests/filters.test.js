@@ -112,7 +112,7 @@ for (const style of ['old', 'new']) {
   test(`ChatGPT ${style}: each filter alone, with search, and together`, async () => {
     const s = await load(chatgptSet(style));
     assert.equal(s.S.order.length, 6);
-    assert.equal(s.get('chosen-count').textContent, '6 shown of 6. 0 chosen.');
+    assert.equal(s.get('chosen-count').textContent, '6 shown of 6. 0 selected.');
     assert.equal(s.get('filters-on').hidden, true);
     // the choices are built for the person: no raw id in any label
     const groupOpts = s.options('f-group');
@@ -125,7 +125,7 @@ for (const style of ['old', 'new']) {
     s.ui.setFilter('model', 'gpt-4o');
     // c5's other version came from gpt-4o, but the kept path is gpt-5: no match
     assert.deepEqual(shownTitles(s), ['Garden notes', 'Garden plan two', 'Loose chat one']);
-    assert.equal(s.get('chosen-count').textContent, '3 shown of 6. 0 chosen.');
+    assert.equal(s.get('chosen-count').textContent, '3 shown of 6. 0 selected.');
     assert.equal(s.get('filters-on').hidden, false);
     assert.equal(s.get('filters-on-text').textContent, 'Filters on: model gpt-4o.');
     assert.equal(s.get('select-all').textContent, 'Select all 3 shown');
@@ -151,7 +151,7 @@ for (const style of ['old', 'new']) {
     s.S.search = 'tomato';
     s.ui.setFilter('from', '2025-02-05');
     assert.deepEqual(shownTitles(s), ['Garden plan two', 'Loose chat one']);
-    assert.equal(s.get('chosen-count').textContent, '2 shown of 6. 0 chosen.');
+    assert.equal(s.get('chosen-count').textContent, '2 shown of 6. 0 selected.');
     s.S.search = '';
 
     // dates alone: either box may be empty; a range touching only the last day still matches
@@ -167,7 +167,7 @@ for (const style of ['old', 'new']) {
     assert.equal(s.S.order.length, 6);
     assert.equal(s.get('filters-on').hidden, true);
     assert.equal(s.get('select-all').textContent, 'Select all');
-    assert.equal(s.get('chosen-count').textContent, '6 shown of 6. 0 chosen.');
+    assert.equal(s.get('chosen-count').textContent, '6 shown of 6. 0 selected.');
   });
 }
 
@@ -178,7 +178,7 @@ test('Select all and Select none act on what is shown; filtering never changes w
   s.ui.setFilter('group', 'g-p-garden');
   s.get('select-all').events.click();
   assert.deepEqual(Object.keys(s.S.chosen).sort(), [key('Garden notes'), key('Garden plan two'), key('Garden plan three'), key('Recipe helper')].sort());
-  assert.equal(s.get('chosen-count').textContent, '3 shown of 6. 4 chosen.');
+  assert.equal(s.get('chosen-count').textContent, '3 shown of 6. 4 selected.');
   s.ui.setFilter('group', '');
   s.ui.setFilter('model', 'gpt-5');
   assert.equal(Object.keys(s.S.chosen).length, 4);
@@ -186,7 +186,7 @@ test('Select all and Select none act on what is shown; filtering never changes w
   assert.deepEqual(Object.keys(s.S.chosen).sort(), [key('Garden notes'), key('Garden plan two'), key('Recipe helper')].sort());
   s.ui.clearFilters();
   assert.equal(Object.keys(s.S.chosen).length, 3);
-  assert.equal(s.get('chosen-count').textContent, '6 shown of 6. 3 chosen.');
+  assert.equal(s.get('chosen-count').textContent, '6 shown of 6. 3 selected.');
 });
 
 test('the model filter follows the kept path when another version is chosen', async () => {
@@ -243,7 +243,7 @@ test('filters are not saved: a new file or a reopened folder starts with none, a
   assert.doesNotMatch(record, /filter|gpt-4o"/i);
   // the conversations chosen are unsaved work: the question is answered "Open the new file"
   await require('./shapes.js').openingAnyway(s, s.ui.loadFiles([asFile(chatgptSet('old'), 'conversations.json')]));
-  assert.deepEqual(JSON.parse(JSON.stringify(s.S.filters)), { model: '', group: '', from: '', to: '' });
+  assert.deepEqual(JSON.parse(JSON.stringify(s.S.filters)), { model: '', group: '', from: '', to: '', ticked: '' });
   assert.equal(s.get('filters-on').hidden, true);
   assert.equal(s.S.order.length, 6);
 });
@@ -270,7 +270,7 @@ test('fast on 11,440 conversations: a filter change or a search stays quick', as
 
 test('new words are in WORDS.md; no raw id, banned word or em dash in them', () => {
   const words = fs.readFileSync(path.join(ROOT, 'WORDS.md'), 'utf8');
-  ['More filters', 'Model', 'Custom GPT or project', 'From (YYYY-MM-DD)', 'To (YYYY-MM-DD)', 'Clear filters', 'Any model', 'Any', 'None', 'Filters on:', 'shown of', 'chosen.', 'Project', 'Custom GPT', 'Folder']
+  ['More filters', 'Model', 'Custom GPT or project', 'From (YYYY-MM-DD)', 'To (YYYY-MM-DD)', 'Clear filters', 'Any model', 'Any', 'None', 'Filters on:', 'shown of', 'selected.', 'Project', 'Custom GPT', 'Folder']
     .forEach((w) => assert.ok(words.includes('\n- ' + w + '\n'), w));
   assert.doesNotMatch(words.replace(OWNERS_WORDS, ''), /\b(users?|owners?|bots?|assistants?|simply|just|easy)\b|—/i);
 });

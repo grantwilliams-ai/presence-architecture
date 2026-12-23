@@ -122,14 +122,14 @@ const PAGE_HTML = fs.readFileSync(path.join(__dirname, '../src/page.html'), 'utf
 const sectionOf = (id) => { const a = PAGE_HTML.indexOf('<section id="' + id + '"'); return PAGE_HTML.slice(a, PAGE_HTML.indexOf('</section>', a)); };
 const texts = (s, id) => s.get(id).items.map((x) => x.textContent);
 
-test('the first screen holds the heading lines, the four controls and nothing to fill in', () => {
+test('the first screen holds the heading lines, the five controls and nothing to fill in', () => {
   const first = sectionOf('step-save');
   const report = first.indexOf('id="report"');
   const before = first.slice(0, report);
   assert.ok(!/<textarea|type="checkbox"|type="text"|type="radio"/.test(before), 'nothing to fill in');
-  assert.deepEqual([...before.matchAll(/<(?:button|label)[^>]*>([^<]+)</g)].map((m) => m[1]), ['Choose my chat file', 'Try an example', 'How to get my chat file', 'Open a ZIP this page saved']);
-  assert.ok(before.includes('>Choose your chat file, choose conversations, save your Library.<') && !before.includes('Three steps')); // "Three steps:" dropped
-  assert.ok(before.includes('The ZIP file you downloaded from ChatGPT, as it is. Or an Open WebUI chat export.'));
+  assert.deepEqual([...before.matchAll(/<(?:button|label)[^>]*>([^<]+)</g)].map((m) => m[1]), ['Choose my chat file', 'Try an example', 'Paste a chat', 'How to get my chat file', 'Open a ZIP this page saved']);
+  assert.ok(!before.includes('Three steps')); // "Three steps:" dropped
+  assert.ok(before.includes('The ZIP file or files from ChatGPT, Claude, Gemini or Grok, as they are. Or an Open WebUI chat export.'));
   assert.ok(before.includes('This page works on your computer. It sends nothing anywhere.'));
   assert.ok(!first.includes('Other things to save') && !first.includes('Save the folder'), 'the other things and Save the folder moved');
 });
@@ -154,7 +154,7 @@ test('Save my Library: one button makes the Library and saves the folder; the do
   await s.ui.loadFiles([asFile(chatgptSet('old'), 'conversations.json')]);
   let r = await s.ui.saveBook();
   assert.equal(r, null);
-  assert.equal(s.get('save-status').textContent, 'No conversations are chosen.');
+  assert.equal(s.get('save-status').textContent, 'No conversations are selected.');
   s.S.chosen[s.S.loaded.conversations[0].key] = true;
   assert.equal(s.S.library, null);
   r = await s.ui.saveBook();
@@ -265,7 +265,7 @@ test('the book: a conversation across two volumes is named under both', async ()
 
 test('the guide names the two ZIPs apart; the unzip steps sit beside the saved folder; file-name detail at the end', () => {
   const g = fs.readFileSync(path.join(__dirname, '../src/guide-body.html'), 'utf8');
-  assert.ok(g.includes('The chat file from ChatGPT is a ZIP: leave it as it is. Your saved folder is a ZIP this page makes: unzip it to read the Library.'));
+  assert.ok(g.includes('If your chat app gives you a ZIP, leave it as it is. Your saved folder is a ZIP this page makes: unzip it to read the Library.'));
   assert.ok(g.includes('one ZIP file: the chat file from ChatGPT. Do not unzip it; this page reads it as it is.'));
   const folder = g.slice(g.indexOf('<h3 id="g6">'), g.indexOf('<h3 id="g9">'));
   // how to read the book comes first in the section, above the folder's list
@@ -275,7 +275,7 @@ test('the guide names the two ZIPs apart; the unzip steps sit beside the saved f
   assert.ok(folder.includes('To unzip on Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file.'));
   const curious = g.indexOf('For the curious');
   assert.ok(curious > g.indexOf('<h3 id="g7">'));
-  for (const w of ['ending in .zip', 'ends in .json', 'conversations.json', 'one JSON file']) assert.ok(g.indexOf(w) > curious, 'at the end only: ' + w);
+  for (const w of ['ending in .zip', 'ends in .json', 'one JSON file']) assert.ok(g.indexOf(w) > curious, 'at the end only: ' + w);
   // every "unzip" names which ZIP: never the chat file
   for (const m of g.matchAll(/[^.]*\bunzip\b[^.]*\./gi)) assert.ok(!/chat file from ChatGPT(?!\. Do not)/.test(m[0]) || /Do not unzip/.test(m[0]), m[0]);
 });

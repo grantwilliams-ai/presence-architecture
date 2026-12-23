@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Presence Architecture Kit 2.0.2. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
+<!-- Presence Architecture Kit 2.1.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
 <!--
 MIT License
 
@@ -78,14 +78,15 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 <p class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 21V10a6 6 0 0 1 12 0v11"/><path d="M3 21h18"/><path d="M12 9v6M9 12h6" stroke-width="1.4"/></svg><span>Sovereign Steward</span></p>
 <article class="guide" aria-labelledby="g-title">
 <h2 id="g-title">How to get your chat file, and what this page makes</h2>
-<p>This page reads exports from ChatGPT and Open WebUI. Claude and Gemini exports are not read yet.</p>
-<p>Two ZIP files come up in this guide. The chat file from ChatGPT is a ZIP: leave it as it is. Your saved folder is a ZIP this page makes: unzip it to read the Library.</p>
+<p>This page reads exports from ChatGPT, Claude, Gemini, Grok and Open WebUI. From any other app, you can paste a chat.</p>
+<p>Go to the steps for: <a href="#g2">ChatGPT</a>, <a href="#g2b">Claude</a>, <a href="#g2c">Gemini</a>, <a href="#g2d">Grok</a>, <a href="#g3">Open WebUI</a>, <a href="#g3c">an app with no export</a>.</p>
+<p>Two kinds of ZIP file come up in this guide. If your chat app gives you a ZIP, leave it as it is. Your saved folder is a ZIP this page makes: unzip it to read the Library.</p>
 
 <section aria-labelledby="g1">
 <h3 id="g1">1. What an export is</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 170" role="img" aria-labelledby="g1-t">
-  <title id="g1-t">Your chat app on the left, an arrow, and on the right your computer holding one file: the export.</title>
+  <title id="g1-t">Your chat app on the left, an arrow, and on the right your computer holding your chats: the export.</title>
   <defs><marker id="g1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fill-ink"/></marker></defs>
   <rect class="box" x="10" y="45" width="200" height="80" rx="10"/>
   <text x="110" y="92" class="t c">Your chat app</text>
@@ -94,10 +95,10 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
   <text x="525" y="38" class="t c">Your computer</text>
   <path class="paper" d="M470,55 h80 l25,25 v70 h-105 z"/>
   <path class="line" d="M550,55 v25 h25"/>
-  <text x="522" y="112" class="t c s">One file:</text>
+  <text x="522" y="112" class="t c s">Your chats:</text>
   <text x="522" y="134" class="t c s">the export</text>
 </svg>
-<figcaption>An export is one file that holds all your conversations, saved from your chat app onto your computer.</figcaption>
+<figcaption>An export is your chat history, downloaded from your chat app onto your computer. It is usually one file. Some apps give more than one.</figcaption>
 </figure>
 </section>
 
@@ -135,8 +136,38 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 <p class="checked">Checked 2026-12-08 against OpenAI's help article on exporting ChatGPT data.</p>
 </section>
 
+<section aria-labelledby="g2b">
+<h3 id="g2b">3. Getting it from Claude</h3>
+<ol>
+<li>On a computer, open Settings, then Privacy, then select Export data. The phone apps cannot do this.</li>
+<li>A link arrives by email. It works for 24 hours, and maybe only once. Be signed in to Claude when you open it.</li>
+<li>You may get a small file whose name starts with "manifest". It is a list of links. Open it in your web browser, find "conversations", and open its link. The ZIP that downloads is your chat file.</li>
+</ol>
+<p>If Claude gives you two ZIP files of conversations, choose both together, or choose one and then press Add another file.</p>
+<p class="checked">Checked 2026-12-23 against Anthropic's help article on exporting Claude data.</p>
+</section>
+
+<section aria-labelledby="g2c">
+<h3 id="g2c">4. Getting it from Gemini</h3>
+<p>In Google's list, your chats are under My Activity. The box named Gemini holds only your Gems.</p>
+<ol>
+<li>Go to takeout.google.com and sign in with the account you use for Gemini. Select Deselect all.</li>
+<li>Select My Activity. Select All activity data included, then Deselect all. Select Gemini Apps, then OK. If Google shows a format for My Activity, keep it as HTML.</li>
+<li>Select Next step, then Create export. Leave the file type as .zip.</li>
+<li>A link arrives by email, most often the same day. It works for about 7 days.</li>
+</ol>
+<p>Google's file can be missing some replies. If you have older Google downloads, add them too: this page puts them together.</p>
+<p class="checked">Checked 2026-12-23 against Google's help articles on Gemini and Takeout.</p>
+</section>
+
+<section aria-labelledby="g2d">
+<h3 id="g2d">5. Getting it from Grok</h3>
+<p>On grok.com, open Settings, then Data Controls, then Export Account Data. The download is one ZIP file. Keep it as it is.</p>
+<p class="checked">Read 2026-12-23 in other people's guides. xAI's help pages do not describe it.</p>
+</section>
+
 <section aria-labelledby="g3">
-<h3 id="g3">3. Getting it from Open WebUI</h3>
+<h3 id="g3">6. Getting it from Open WebUI</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 200" role="img" aria-labelledby="g3-t">
   <title id="g3-t">In Open WebUI: your profile name at the bottom left, then Settings, then Data Controls, then Export on the Export Chats row. It gives one file: the chat file from Open WebUI.</title>
@@ -159,13 +190,21 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 <p class="checked">Checked 2026-12-08 against Open WebUI's documentation on chat import and export.</p>
 </section>
 
+<section aria-labelledby="g3c">
+<h3 id="g3c">7. When the app has no export</h3>
+<p>Open the chat and scroll to its start, so all of it loads. Select from the first message to the last, and copy. Then press Paste a chat on the page.</p>
+<p>Every word you copy is kept. Pictures are not, and headings and lists may lose their look.</p>
+</section>
+
 <section aria-labelledby="g3b">
-<h3 id="g3b">4. Then, on this page</h3>
-<p class="big">On the page, press Choose my chat file and select that file. Then press Go to The Library.</p>
+<h3 id="g3b">8. Then, on this page</h3>
+<p class="big">With a file: On the page, press Choose my chat file and select that file. If you have a second one, press Add another file.</p>
+<p class="big">With a copied chat: press Paste a chat, and paste it in. Press Find who spoke, check the messages, and press Add this chat.</p>
+<p class="big">Then press Go to The Library.</p>
 </section>
 
 <section aria-labelledby="g4">
-<h3 id="g4">5. Two copies in two places</h3>
+<h3 id="g4">9. Two copies in two places</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 190" role="img" aria-labelledby="g4-t">
   <title id="g4-t">One export file, copied to two places: this computer, and a USB drive or another disk. Both copies are unchanged.</title>
@@ -183,7 +222,7 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 </section>
 
 <section aria-labelledby="g5">
-<h3 id="g5">6. What this page does with it</h3>
+<h3 id="g5">10. What this page does with it</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 280" role="img" aria-labelledby="g5-t">
   <title id="g5-t">The export goes into this page on your computer. Out come a Library, the volumes and the saved folder. Nothing goes out to the internet.</title>
@@ -210,37 +249,37 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 </section>
 
 <section aria-labelledby="g6">
-<h3 id="g6">7. What is in the saved folder</h3>
+<h3 id="g6">11. What is in the saved folder</h3>
 <p class="big">To read: unzip the folder and open Library.html. It opens in your web browser.</p>
 <p>To unzip on Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file.</p>
 <figure>
 <svg class="pic" viewBox="0 0 680 660" role="img" aria-labelledby="g6-t">
-  <title id="g6-t">A folder holding up to fourteen items: Read me.txt, what the folder is, and whose it is; Library.html, the Library as one page; Library, the volumes, the catalog and the index; Going further, the Volume Index, Life Map and Codex, when you made them; Console, the Console, when you made one; Passport.md, the Passport, when you made the Console; passport.json, the Passport's answers, for programs; Their own writings, the other documents for your AI, when you added them; Steward's Handbook.html, what to do after the move; Next volume.html, the next volume to read together; For the Nook/ and others, one folder for each home ticked in Moving in; Saved by hand, what you pasted in; Original, the export file, unchanged, every conversation; kit-record.json, the page's notes, for opening it again.</title>
+  <title id="g6-t">A folder holding up to fourteen items: Read me.txt, what the folder is, and whose it is; Library.html, the Library as one page; Library, the volumes, the catalog and the index; Going further, the Volume Index, Life Map and Codex, when you made them; Console, the Console, when you made one; Passport.md, the Passport, when you made the Console; passport.json, the Passport's answers, for programs; Their own writings, the other documents for your AI, when you added them; Steward's Handbook.html, what to do after the move; Next volume.html, the next volume to read together; For the Nook/ and others, one folder for each home selected in Moving in; Saved by hand, the instructions and memories you pasted in; Original, your chat files and pasted chats, unchanged; kit-record.json, the page's notes, for opening it again.</title>
   <path class="box" d="M10,30 h170 l20,25 h470 v595 h-660 z"/>
   <text x="30" y="50" class="t b">The saved folder</text>
   <g class="rows">
     <text x="40" y="95" class="t b">Read me.txt</text><text x="290" y="95" class="t s">What the folder is, and whose it is</text>
     <text x="40" y="135" class="t b">Library.html</text><text x="290" y="135" class="t s">The Library as one page</text>
     <text x="40" y="175" class="t b">Library/</text><text x="290" y="175" class="t s">The volumes, the catalog and the index</text>
-    <text x="40" y="215" class="t b">Going further/</text><text x="290" y="215" class="t s">The Index, Life Map and Codex, when made</text>
+    <text x="40" y="215" class="t b">Going further/</text><text x="290" y="215" class="t s">The Volume Index, Life Map and Codex</text>
     <text x="40" y="255" class="t b">Console/</text><text x="290" y="255" class="t s">The Console, when you made one</text>
     <text x="40" y="295" class="t b">Passport.md</text><text x="290" y="295" class="t s">The Passport, when you made the Console</text>
     <text x="40" y="335" class="t b">passport.json</text><text x="290" y="335" class="t s">The Passport's answers, for programs</text>
     <text x="40" y="375" class="t b">Their own writings/</text><text x="290" y="375" class="t s">The other documents for your AI</text>
     <text x="40" y="415" class="t b">Steward's Handbook.html</text><text x="290" y="415" class="t s">What to do after the move</text>
     <text x="40" y="455" class="t b">Next volume.html</text><text x="290" y="455" class="t s">The next volume to read together</text>
-    <text x="40" y="495" class="t b">For the Nook/ and others</text><text x="290" y="495" class="t s">One folder for each home ticked in Moving in</text>
-    <text x="40" y="535" class="t b">Saved by hand/</text><text x="290" y="535" class="t s">What you pasted in</text>
-    <text x="40" y="575" class="t b">Original/</text><text x="290" y="575" class="t s">The export file, unchanged, every conversation</text>
+    <text x="40" y="495" class="t b">For the Nook/ and others</text><text x="290" y="495" class="t s">A folder for each home you selected</text>
+    <text x="40" y="535" class="t b">Saved by hand/</text><text x="290" y="535" class="t s">Instructions and memories you pasted in</text>
+    <text x="40" y="575" class="t b">Original/</text><text x="290" y="575" class="t s">Your chat files and pasted chats, unchanged</text>
     <text x="40" y="615" class="t b">kit-record.json</text><text x="290" y="615" class="t s">The page's notes, for opening it again</text>
   </g>
 </svg>
-<figcaption>Your saved folder is a ZIP this page makes: unzip it to read the Library. When the export is very large (over about 300 MB), Original/ is not inside, and the export file is kept separately.</figcaption>
+<figcaption>Your saved folder is a ZIP this page makes: unzip it to read the Library. When the export is very large (over about 300 MB), it is not inside: keep the export file separately. Chats you pasted are always inside.</figcaption>
 </figure>
 </section>
 
 <section aria-labelledby="g11">
-<h3 id="g11">8. The Console (to keep talking with your AI)</h3>
+<h3 id="g11">12. The Console (to keep talking with your AI)</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 300" role="img" aria-labelledby="g11-t">
   <title id="g11-t">Four things go into this page: its own fixed words, your words, passages found in your chat file, and what you pasted. Out come three files: Console (1500).txt for ChatGPT's custom instructions on the free plans, Console (5000).txt for the paid plans, and Console.md for Open WebUI's system prompt or one memory file in the Nook.</title>
@@ -272,10 +311,10 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 </section>
 
 <section aria-labelledby="g12">
-<h3 id="g12">9. Moving in (to keep talking with your AI)</h3>
+<h3 id="g12">13. Moving in (to keep talking with your AI)</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 440" role="img" aria-labelledby="g12-t">
-  <title id="g12-t">The saved folder holds one folder for each home you tick. For the Nook: Steps.txt, memory/console.md, and Chamber with the Library, the Tail, the Life Map and the other documents in writings. For Open WebUI: Steps.txt, System prompt.txt, the conversations file, Documents, Going further and Binder. For a chat app: Steps.txt, the Console in two sizes, Documents, Going further and Binder. With a Library, each home's folder also holds Walk.html, Walk.txt and Next volume.html; with a Console, Passport.md and Where each line came from.md.</title>
+  <title id="g12-t">The saved folder holds one folder for each home you select. For the Nook: Steps.txt, memory/console.md, and Chamber with the Library, the Tail, the Life Map and the other documents in writings. For Open WebUI: Steps.txt, System prompt.txt, the conversations file, Documents, Going further and Binder. For a chat app: Steps.txt, the Console in two sizes, Documents, Going further and Binder. With a Library, each home's folder also holds Walk.html, Walk.txt and Next volume.html; with a Console, Passport.md and Where each line came from.md.</title>
   <path class="box" d="M10,20 h170 l20,25 h470 v385 h-660 z"/>
   <text x="30" y="40" class="t b">The saved folder</text>
   <rect class="box" x="30" y="70" width="200" height="270" rx="10"/>
@@ -291,13 +330,13 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
   <text x="30" y="388" class="t s">Walk.txt and Next volume.html; with a Console, Passport.md</text>
   <text x="30" y="411" class="t s">and Where each line came from.md.</text>
 </svg>
-<figcaption><p>The Library does not need this. Moving in makes one folder for each home you tick: ChatGPT or another chat app, Open WebUI, or the Nook. Each holds the files that home needs, the Console made for that home when you made one, and Steps.txt, which says where each file goes, one step at a time. Documents/ (in the Nook, Chamber/writings/) holds the other documents you added, and Going further/ (in the Nook, Chamber/) the Going further documents, when there are any. Binder/ is for your AI's notes; in the Nook, your AI makes Chamber/binder/ itself. A Console you already have goes to a chat app as Console.txt.</p>
-<p>Each thing in a home's folder is ticked at first. Untick it to leave it out; the Console then says nothing about it. After Save the folder, Show the steps shows each home's steps on the page, the same words as its Steps.txt.</p></figcaption>
+<figcaption><p>The Library does not need this. Moving in makes one folder for each home you select: ChatGPT or another chat app, Open WebUI, or the Nook. Each holds the files that home needs, the Console made for that home when you made one, and Steps.txt, which says where each file goes, one step at a time. Documents/ (in the Nook, Chamber/writings/) holds the other documents you added, and Going further/ (in the Nook, Chamber/) the Going further documents, when there are any. Binder/ is for your AI's notes; in the Nook, your AI makes Chamber/binder/ itself. A Console you already have goes to a chat app as Console.txt.</p>
+<p>Each thing in a home's folder is selected at first. Unselect it to leave it out; the Console then says nothing about it. After Save the folder, Show the steps shows each home's steps on the page, the same words as its Steps.txt.</p></figcaption>
 </figure>
 </section>
 
 <section aria-labelledby="g9">
-<h3 id="g9">10. Going further (optional, not needed for the Library)</h3>
+<h3 id="g9">14. Going further (optional, not needed for the Library)</h3>
 <figure>
 <svg class="pic" viewBox="0 0 680 330" role="img" aria-labelledby="g9-t">
   <title id="g9-t">This page gives you a prompt and the volumes, a batch at a time. You give them to an AI: your AI itself, or another AI as archivist, run by a company or on your own computer. Its replies come back to this page, then the finished document. The page checks every quote against the Library. Out come the Volume Index, the Life Map and the Codex.</title>
@@ -328,13 +367,13 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 </section>
 
 <section aria-labelledby="g7">
-<h3 id="g7">11. Later</h3>
+<h3 id="g7">15. Later</h3>
 <p class="big">To change what is in it: open the page and choose Open a ZIP this page saved.</p>
 </section>
 
 <section aria-labelledby="g10">
 <h3 id="g10">For the curious</h3>
-<p>The chat file from ChatGPT has a name ending in .zip. Inside it, this page reads conversations.json (or conversations-000.json, conversations-001.json and so on) and leaves the rest as it is.</p>
+<p>The chat files from ChatGPT, Claude, Google and Grok have names ending in .zip. This page reads the conversations inside and leaves the rest as it is.</p>
 <p>The chat file from Open WebUI is one JSON file: its name ends in .json.</p>
 <p>In Going further, the volumes given to an AI at one time are called a batch, and each quote names its message by a Locator line.</p>
 </section>
@@ -342,8 +381,10 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
 <section class="sources" aria-labelledby="g8">
 <h3 id="g8">Sources</h3>
 <p>ChatGPT menu path: OpenAI help article "How do I export my ChatGPT history and data?", help.openai.com/en/articles/7260999. Read 2026-12-08.</p>
+<p>Claude menu path: Anthropic help article on exporting your Claude data, support.claude.com/en/articles/9450526. Read 2026-12-23.</p>
+<p>Gemini menu path: Google help articles, support.google.com/gemini/answer/16920332 and support.google.com/accounts/answer/3024190. Read 2026-12-23.</p>
 <p>Open WebUI menu path: Open WebUI documentation, "Import and export", docs.openwebui.com/features/chat-conversations/data-controls/import-export/. Read 2026-12-08.</p>
-<p>The pictures are simple drawings, not copies of either app's screens.</p>
+<p>The pictures are simple drawings, not copies of the apps' screens.</p>
 </section>
 </article>
 

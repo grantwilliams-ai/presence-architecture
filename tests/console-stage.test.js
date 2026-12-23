@@ -300,7 +300,7 @@ test('empty names stop the button with a plain line and make nothing', async () 
   s.S.chosen = {};
   s.ui.renderConsole();
   assert.equal(s.get('con-body').hidden, true);
-  assert.equal(s.get('con-none-line').textContent, 'No conversations are chosen yet.');
+  assert.equal(s.get('con-none-line').textContent, 'No conversations are selected yet.');
 });
 
 test('the saved folder: Console/ files, the Passport, the Read me line; reopening restores the answers, their sources and the passages', async () => {

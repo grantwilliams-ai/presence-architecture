@@ -64,7 +64,7 @@ test('the counts before saving are the counts of the Library, with cuts', async 
   assert.equal(lib.leftOut.passages, 2);
   assert.equal(lines[0], `The Library: 3 conversations, ${C.fmtNum(msgs)} messages, 2 messages and 2 passages left out.`);
   assert.equal(lines[1], 'The original: the whole chat file, all 286 conversations, including anything left out of the Library.');
-  assert.equal(lines[2], 'Saved by hand: nothing pasted.');
+  assert.ok(!lines.some((l) => l.startsWith('Saved by hand')), 'nothing pasted, nothing said');
 });
 
 test('countLibrary agrees with makeLibrary on every practice file', async () => {
@@ -141,5 +141,5 @@ test('the first screen has the four controls in order, each with its words', () 
   assert.deepEqual(order.slice().sort((a, b) => a - b), order);
   assert.ok(p.indexOf('<h2 id="h-other">Other things to save<') > order[3]); // the step row names it first
   assert.match(p, /This page works on your computer\. It sends nothing anywhere\./);
-  assert.match(p, /A tick is only a note\. It copies nothing\./);
+  assert.match(p, /This is only a note\. It copies nothing\./);
 });

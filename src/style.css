@@ -1,6 +1,6 @@
 /* The look of the Sovereign Steward landing page: green-black ground, white text, one gold accent that
-   means "go here"; serif headings over system sans text. Dark unless the system asks for light, until the Light or
-   Dark switch is pressed (html[data-theme]). */
+   means "go here"; serif headings over system sans text. Dark until the Light switch is pressed
+   (html[data-theme]). */
 :root {
   color-scheme: dark;
   --bg: #0c1415; --bg2: #101b1c; --card: #142122; --card2: #192829;
@@ -14,17 +14,6 @@
   --radius: 14px; --radius-s: 10px;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --bg: #f4f1e9; --bg2: #ece9df; --card: #fbf9f3; --card2: #ffffff;
-    --fg: #18302c; --muted: #465b54; --line: #d4d8ce; --line2: #aebbb2; --ctl-line: #6c7a72;
-    --gold: #8a5a16; --gold-deep: #b98a45; --gold-hi: #fff3d6; --gold-soft: rgba(138, 90, 22, .10); --gold-solid: #ede4d3;
-    --btn: #8a5a16; --btn-fg: #fffaf0; --focus: #87510b; --glow: rgba(138, 90, 22, .10);
-    --danger: #8a2a1d; --danger-soft: #f8e6e2;
-    --shadow: 0 24px 70px rgba(40, 49, 39, .12);
-  }
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -164,7 +153,12 @@ textarea { resize: vertical; line-height: 1.5; }
 .convs input[type="checkbox"] { margin-top: .3rem; }
 .convs .title { font-weight: 550; overflow-wrap: anywhere; }
 .convs .meta { grid-column: 2; color: var(--muted); font-size: .94rem; overflow-wrap: anywhere; }
-.convs .read { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
+.convs .read, .convs .row-acts { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
+.convs .row-acts { display: flex; gap: .5rem; }
+.convs li.starts { background: var(--gold-soft); }
+.stretch-bar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-top: 1rem; padding: .65rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--accent-soft); font-weight: 550; overflow-wrap: anywhere; }
+.stretch-bar[hidden] { display: none; }
+@media (max-width: 40rem) { .convs .row-acts { flex-direction: column; } }
 .tag { display: inline-block; border: 1px solid var(--line2); border-radius: 999px; padding: .02rem .65rem; font-size: .9rem; font-weight: 600; color: var(--muted); background: transparent; margin-left: .35rem; }
 
 .sizes { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .45rem; }
@@ -182,6 +176,18 @@ dialog#reader {
   border-radius: var(--radius); background: var(--card); color: var(--fg);
 }
 dialog#reader[open] { display: flex; flex-direction: column; }
+dialog#paste-box { width: min(56rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; }
+dialog#paste-box[open] { display: flex; flex-direction: column; }
+.paste-body { overflow: auto; padding: 1rem 1.5rem; }
+.paste-body textarea { width: 100%; }
+.paste-foot { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: .9rem 1.5rem; border-top: 1px solid var(--line); background: var(--bg); }
+.paste-foot .status { flex-basis: 100%; margin: 0; }
+.pm .pl { display: flex; gap: .75rem; align-items: baseline; margin-top: .5rem; }
+.paste-left { margin: .2rem 0 .9rem; }
+.paste-left .text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .35rem; }
+.pm .pl .text { margin-top: 0; min-width: 0; }
+.pm .pl .button { flex: none; }
+.pm > .button { margin-top: .5rem; }
 dialog::backdrop { background: rgba(4, 9, 9, .66); }
 .reader-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--line); }
 .reader-head h3 { margin: 0; overflow-wrap: anywhere; font-family: var(--serif); font-weight: 500; font-size: 1.35rem; }
@@ -222,7 +228,6 @@ del.cut { text-decoration: line-through; text-decoration-thickness: 2px; color: 
 .intro h2 { font-size: 2.45rem; line-height: 1.12; margin: 0 0 1rem; }
 .intro p { margin: .35rem 0; }
 .intro .lede { font-size: 1.12rem; color: var(--muted); max-width: 36rem; margin: 0 0 .7rem; }
-.intro .steps-line { margin-top: 1.1rem; }
 .art { width: 100%; max-width: 17rem; height: auto; justify-self: center; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 1.1rem 0 0; }
 .chips li { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid var(--line2); background: var(--card2); border-radius: 1.2rem; padding: .3rem .95rem; }
@@ -233,6 +238,9 @@ del.cut { text-decoration: line-through; text-decoration-thickness: 2px; color: 
 .example-bar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
   background: linear-gradient(var(--gold-soft), var(--gold-soft)), var(--card); border: 1px solid var(--gold); border-radius: var(--radius); padding: .8rem 1.2rem;
   margin-bottom: 1.25rem; font-weight: 600; position: sticky; top: .5rem; z-index: 5; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); }
+/* what is open, and the way back to an empty page */
+.open-bar { display: flex; gap: .5rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.25rem; padding: .6rem 1.2rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.open-bar > span { min-width: 0; overflow-wrap: anywhere; }
 .example-note { margin: 0; padding: .6rem 1.5rem; background: var(--gold-soft); font-weight: 600; border-bottom: 1px solid var(--line); }
 /* what a folder holds: a gold tick before each line */
 .summary { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .4rem; }
@@ -328,7 +336,6 @@ dialog#lm-view[open] { display: flex; flex-direction: column; }
 /* the plain path */
 .step .extra { font-size: .9rem; font-weight: 500; color: var(--fg); border: 1px solid var(--line2); border-radius: 999px; padding: 0 .5rem; background: transparent; }
 .steps { flex-wrap: wrap; }
-.steps-line { font-weight: 600; }
 .drop-what { margin: .3rem 0 0; font-weight: 550; }
 .short p { margin: .3rem 0; font-size: 1.05rem; }
 .more { margin-top: 1.25rem; }
@@ -548,7 +555,6 @@ hr { border: 0; border-top: 1px solid var(--line); }
   .intro h2 { font-size: 1.5rem; margin-bottom: .5rem; }
   .intro .lede { font-size: 1rem; }
   .chips { margin-top: .7rem; }
-  .intro .steps-line { margin-top: .7rem; }
   .intro .lede { margin-bottom: .5rem; }
   .chips { gap: .3rem; }
   .chips li { border: 0; background: transparent; padding: 0; border-radius: 0; }

@@ -217,7 +217,9 @@ test('2a: a pasted Console over a limit the page knows is said on that home\'s c
   const steps = file(f, 'For a chat app/Steps.txt');
   assert.ok(steps.includes('It is longer than 5,000 characters, so it does not fit a box of up to 5,000. It is saved whole, as it is.'));
   assert.ok(!steps.includes('In ChatGPT, open Settings'), 'no steps into a box it does not fit');
-  assert.equal(file(f, 'For the Nook/memory/console.md'), C.NOOK_HEADER + long);
+  // the Nook's box would not take it, so it is not in that folder, and the card says so
+  assert.equal(file(f, 'For the Nook/memory/console.md'), null);
+  assert.match(s.get('mi-nook-console').textContent, /longer than 5,500 characters/);
 });
 
 test('2a: a pasted Console comes back when the saved folder is reopened', async () => {
@@ -304,7 +306,7 @@ test('3.1 and 3.8: the done cards say what is true of the name; the example\'s s
 test('3.2: the example says on screen which homes it ticked', async () => {
   const s = await exampleMoving();
   assert.equal(s.get('mi-example-line').hidden, false);
-  assert.ok(PAGE.includes('<p id="mi-example-line" class="example-note" hidden>In the example, the home chosen in The Console is ticked, and its Console is made.</p>'));
+  assert.ok(PAGE.includes('<p id="mi-example-line" class="example-note" hidden>In the example, the home chosen in The Console is selected, and its Console is made.</p>'));
   s.ui.closeExample();
   s.ui.goStep('moving');
   assert.equal(s.get('mi-example-line').hidden, true);
@@ -318,8 +320,8 @@ test('3.4: the Nook\'s Where each line came from lists only what is in that fold
   const sizes = src.slice(src.indexOf('## The sizes'));
   assert.ok(!/Console \((1500|5000)\)\.txt|Console\.md/.test(sizes), sizes);
   const body = file(f, 'For the Nook/memory/console.md').slice(C.NOOK_HEADER.length);
-  // the full size's limit is 25,000; each line is listed
-  assert.match(sizes, new RegExp('^## The sizes\\n\\n- memory/console\\.md: ' + body.length.toLocaleString('en-US') + ' of 25,000 characters\\.'));
+  // each line is listed
+  assert.match(sizes, new RegExp('^## The sizes\\n\\n- memory/console\\.md: ' + body.length.toLocaleString('en-US') + ' of 5,500 characters\\.'));
   assert.ok(src.includes('Every line of memory/console.md is below'));
   const ow = file(f, 'For Open WebUI/Where each line came from.md');
   assert.match(ow.slice(ow.indexOf('## The sizes')), /^## The sizes\n\n- System prompt\.txt: [\d,]+ of 25,000 characters\.[^\n]*\n?$/);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Presence Architecture Kit 2.0.2. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
+<!-- Presence Architecture Kit 2.1.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
 <!--
 MIT License
 
@@ -23,14 +23,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Presence Architecture Kit</title>
-<script>try { var t = localStorage.getItem('presence-kit-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage refused: the system setting is followed */ }</script>
+<script>try { var t = localStorage.getItem('presence-kit-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage refused: the page is dark */ }</script>
 <style>/*CSS*/
 /*GUIDECSS*/</style>
 </head>
@@ -87,6 +87,11 @@ SOFTWARE.
 <main class="wrap">
   <div id="alert" class="alert" hidden><span id="alert-text" role="alert"></span> <button type="button" class="button small" id="alert-close">Close</button></div>
 
+  <div id="open-bar" class="open-bar" hidden>
+    <span id="open-text"></span>
+    <button type="button" class="button small" id="start-over">Start over</button>
+  </div>
+
   <div id="example-bar" class="example-bar" role="status" hidden>
     <span id="example-text"></span>
     <button type="button" class="button small" id="example-close">Close the example</button>
@@ -98,13 +103,12 @@ SOFTWARE.
       <div class="hero">
       <div class="hero-text">
       <h2 id="h-save">A Library of your conversations</h2>
-      <p class="lede">An export is one file that holds all your conversations, saved from your chat app.</p>
-      <p class="lede">From it, this page makes a Library of the conversations you choose, which opens without any AI, and a folder to keep, saved as one ZIP file.</p>
+      <p class="lede">This page makes a Library of the conversations you choose. You can open the Library without any AI, or transplant it to a new AI.</p>
+      <p class="lede">To begin, you need your chat history, downloaded from your chat app. That file is called an export. The Library is saved in one ZIP file to keep.</p>
       <ul class="chips">
         <li><svg aria-hidden="true" focusable="false"><use href="#i-lock"/></svg><span>This page works on your computer. It sends nothing anywhere.</span></li>
-        <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>It reads exports from ChatGPT and Open WebUI.</span></li>
+        <li><svg aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span>It reads ChatGPT, Claude, Gemini, Grok and Open WebUI files.</span></li>
       </ul>
-      <p class="steps-line">Choose your chat file, choose conversations, save your Library.</p>
       </div>
       <svg class="art" viewBox="0 0 360 400" aria-hidden="true" focusable="false">
         <defs>
@@ -127,14 +131,15 @@ SOFTWARE.
         </g>
       </svg>
       <div id="drop" class="drop">
-        <input type="file" id="pick-export" class="visually-hidden" accept=".zip,.json,application/zip,application/json" multiple>
+        <input type="file" id="pick-export" class="visually-hidden" accept=".zip,.json,.html,.txt,.md,application/zip,application/json,text/html,text/plain,text/markdown" multiple>
         <label for="pick-export" class="button primary big">Choose my chat file</label>
-        <p class="drop-what">The ZIP file you downloaded from ChatGPT, as it is. Or an Open WebUI chat export.</p>
+        <p class="drop-what">The ZIP file or files from ChatGPT, Claude, Gemini or Grok, as they are. Or an Open WebUI chat export.</p>
         <p class="drop-kinds">or drop it here</p>
       </div>
       </div>
       <div class="row firsts">
         <button type="button" class="button" id="try-example">Try an example</button>
+        <button type="button" class="button" id="paste-chat">Paste a chat</button>
         <button type="button" class="button" id="open-guide">How to get my chat file</button>
         <input type="file" id="pick-saved" class="visually-hidden" accept=".zip,application/zip">
         <label for="pick-saved" class="button">Open a ZIP this page saved</label>
@@ -147,9 +152,12 @@ SOFTWARE.
       <div id="report-short" class="short" role="status" aria-live="polite"></div>
       <div class="row">
         <button type="button" class="button primary" id="to-library">Go to The Library</button>
+        <button type="button" class="button" id="add-file">Add another file</button>
+        <button type="button" class="button" id="paste-more">Paste a chat</button>
+        <input type="file" id="pick-more" class="visually-hidden" accept=".zip,.json,.html,.txt,.md,application/zip,application/json,text/html,text/plain,text/markdown" multiple tabindex="-1" aria-label="Add another file">
       </div>
       <details id="report-more" class="filters more">
-        <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span>More about this file</span></summary>
+        <summary><svg class="eye-ico" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span id="report-more-words">More about this file</span></summary>
         <dl id="report-list" class="facts"></dl>
         <div id="report-others"></div>
       </details>
@@ -162,17 +170,17 @@ SOFTWARE.
     <div class="card">
       <p class="fact">The Library does not need this.</p>
       <p>These may be missing from the Library. What is pasted here is saved in the folder as text files.</p>
-      <p>Tick what you have already saved yourself. A tick is only a note. It copies nothing.</p>
+      <p>Select what you have already saved yourself. This is only a note. It copies nothing.</p>
       <ul class="checklist">
         <li><input type="checkbox" id="ck-export" data-key="export"><label for="ck-export">I kept my chat file, unchanged</label></li>
         <li>
           <input type="checkbox" id="ck-ci" data-key="customInstructions"><label for="ck-ci">I saved my custom instructions</label>
-          <p class="where">Custom instructions: what you asked ChatGPT to know and how to answer. In ChatGPT: Settings, then Personalization, then Custom instructions.</p>
+          <p class="where">Custom instructions: what you asked your AI to know, and how to answer. In ChatGPT: Settings, then Personalization, then Custom instructions. In other apps, look in Settings.</p>
           <div class="paste"><label for="ta-ci">Paste custom instructions</label><textarea id="ta-ci" rows="5" spellcheck="false"></textarea></div>
         </li>
         <li>
           <input type="checkbox" id="ck-mem" data-key="savedMemories"><label for="ck-mem">I saved my memories</label>
-          <p class="where">Saved memories: what ChatGPT keeps about you between chats. In ChatGPT: Settings, then Personalization, then Memory.</p>
+          <p class="where">Saved memories: what the app keeps about you between chats. In ChatGPT: Settings, then Personalization, then Memory. In other apps, look in Settings.</p>
           <div class="paste"><label for="ta-mem">Paste saved memories</label><textarea id="ta-mem" rows="5" spellcheck="false"></textarea></div>
         </li>
         <li><input type="checkbox" id="ck-gpt" data-key="customGpt"><label for="ck-gpt">I saved the instructions and files of my custom GPT or Gem</label>
@@ -185,7 +193,7 @@ SOFTWARE.
 
     <div class="card">
       <h3>Save the folder</h3>
-      <p>Saves the folder with what is above, and the Library when conversations are chosen.</p>
+      <p>Saves the folder with what is above, and the Library when conversations are selected.</p>
       <p id="save-backup-early" class="backup" hidden></p>
       <div class="row">
         <button type="button" class="button" id="save-folder-early">Save the folder</button>
@@ -207,7 +215,7 @@ SOFTWARE.
     <div id="library-body" hidden>
       <div class="card">
         <h3>Choose conversations</h3>
-        <p>Ticked conversations go in the Library.</p>
+        <p>Selected conversations go in the Library.</p>
         <div class="toolbar">
           <div class="field grow"><label for="search">Search titles and kept text</label><input type="search" id="search" autocomplete="off"></div>
           <div class="field"><label for="sort">Sort</label>
@@ -223,6 +231,7 @@ SOFTWARE.
           <div class="filter-fields">
             <div class="field" id="f-model-field"><label for="f-model">Model</label><select id="f-model"></select></div>
             <div class="field" id="f-group-field"><label for="f-group" id="f-group-label">Custom GPT or project</label><select id="f-group"></select></div>
+            <div class="field" id="f-ticked-field"><label for="f-ticked">Show</label><select id="f-ticked"><option value="">All</option><option value="yes">Selected</option><option value="no">Not selected</option></select></div>
             <p class="filter-note">Dates: a conversation is shown when one of its kept messages falls between them.</p>
             <div class="field"><label for="f-from">From (YYYY-MM-DD)</label><input type="text" id="f-from" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="f-from-bad"><span id="f-from-bad" class="bad-date" hidden>This date cannot be read, so it filters nothing.</span></div>
             <div class="field"><label for="f-to">To (YYYY-MM-DD)</label><input type="text" id="f-to" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="f-to-bad"><span id="f-to-bad" class="bad-date" hidden>This date cannot be read, so it filters nothing.</span></div>
@@ -232,9 +241,11 @@ SOFTWARE.
         <div class="row">
           <button type="button" class="button" id="select-all">Select all</button>
           <button type="button" class="button" id="select-none">Select none</button>
+          <button type="button" class="button" id="pick-stretch">Select a range</button>
           <button type="button" class="button quiet" id="jump-save">Go to Save my Library</button>
           <span id="chosen-count" class="count" aria-live="polite"></span>
         </div>
+        <div id="stretch-bar" class="stretch-bar" role="status" aria-live="polite" hidden></div>
         <ul id="conv-list" class="convs" aria-label="Conversations"></ul>
         <div class="row"><button type="button" class="button" id="show-more" hidden>Show more</button></div>
       </div>
@@ -247,13 +258,13 @@ SOFTWARE.
           <div class="field"><label for="steward-name">Your name</label><input type="text" id="steward-name" value="" autocomplete="off"></div>
         </div>
         <p>Left empty, the Library says "Being" and "Steward".</p>
-        <p id="book-holds">The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not tick. Keep the ZIP private.</p>
+        <p id="book-holds">The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select. Keep the ZIP private.</p>
         <p class="holds">The saved folder will hold:</p>
         <ul id="save-summary" class="summary" aria-label="What the folder will hold"></ul>
         <p id="save-backup" class="backup" hidden></p>
         <div class="row">
           <button type="button" class="button primary big" id="save-book">Save my Library</button>
-          <button type="button" class="button quiet" id="look-book">Open the Library</button>
+          <button type="button" class="button quiet" id="look-book">Read it first</button>
         </div>
         <p id="save-status" class="status" role="status" aria-live="polite"></p>
         <details id="lib-advanced" class="filters">
@@ -275,7 +286,7 @@ SOFTWARE.
       </div>
 
       <div class="card done" id="done" tabindex="-1" aria-labelledby="h-done" hidden>
-        <h3 id="h-done">Your Library is saved</h3>
+        <h3 id="h-done">Your Library is downloading</h3>
         <p id="done-file"></p>
         <div class="row">
           <button type="button" class="button primary" id="open-saved-book">Open the Library</button>
@@ -337,7 +348,7 @@ SOFTWARE.
   <section id="step-console" aria-labelledby="h-console" hidden>
     <h2 id="h-console">The Console</h2>
     <div class="card" id="con-none">
-      <p id="con-none-line">No conversations are chosen yet.</p>
+      <p id="con-none-line">No conversations are selected yet.</p>
       <div class="row"><button type="button" class="button primary" id="con-back">Go to The Library</button></div>
     </div>
     <div id="con-body" hidden>
@@ -466,8 +477,8 @@ SOFTWARE.
     </div>
     <div id="moving-body" hidden>
       <div class="card">
-        <p>Moving in makes one folder for each home you tick, with the files that home needs and the steps to put them in place.</p>
-        <p id="mi-example-line" class="example-note" hidden>In the example, the home chosen in The Console is ticked, and its Console is made.</p>
+        <p>Moving in makes one folder for each home you select, with the files that home needs and the steps to put them in place.</p>
+        <p id="mi-example-line" class="example-note" hidden>In the example, the home chosen in The Console is selected, and its Console is made.</p>
       </div>
       <div class="card" id="mi-noconsole" hidden>
         <p>No Console yet.</p>
@@ -552,7 +563,7 @@ SOFTWARE.
         <p id="save-status-moving" class="status" role="status" aria-live="polite"></p>
       </div>
       <div class="card done" id="mi-done" tabindex="-1" aria-labelledby="h-mi-done" hidden>
-        <h3 id="h-mi-done">Your folder is saved</h3>
+        <h3 id="h-mi-done">Your folder is downloading</h3>
         <p id="mi-done-file"></p>
         <ul id="mi-done-list" class="summary" aria-label="What was saved for each home"></ul>
         <div id="mi-done-homes"></div>
@@ -562,7 +573,7 @@ SOFTWARE.
 </main>
 <footer class="wrap kit-about" aria-labelledby="h-about">
   <h2 id="h-about">About</h2>
-  <p><span id="about-version">Presence Architecture Kit, Version 2.0.2.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
+  <p><span id="about-version">Presence Architecture Kit, Version 2.1.0.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
   <p>The latest version is at <a href="https://sovereignsteward.ai/kit/" target="_blank" rel="noopener noreferrer">sovereignsteward.ai/kit</a>.</p>
   <p>Code: MIT License. Writing (the Steward's Handbook, the six prompts, the Guide, and the wording of the Console and Passport the tool writes): Creative Commons Attribution 4.0 (CC BY 4.0). What you make with the tool is yours.</p>
 </footer>
@@ -597,6 +608,49 @@ SOFTWARE.
 </dialog>
 <input type="file" id="con-own-file" class="visually-hidden" accept=".txt,.md,.markdown,text/plain,text/markdown" tabindex="-1" aria-label="Open a text file">
 <input type="file" id="con-docs-file" class="visually-hidden" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple tabindex="-1" aria-label="Add files">
+
+<dialog id="paste-box" aria-modal="true" aria-labelledby="h-paste">
+  <div class="reader-head">
+    <h3 id="h-paste">Paste a chat</h3>
+    <button type="button" class="button" id="paste-close">Close</button>
+  </div>
+  <div class="paste-body" id="paste-body">
+    <div id="paste-step-text">
+      <p>For an app with no export. Copy the chat in the app, and paste it here. One chat at a time.</p>
+      <div class="field"><label for="paste-text">The chat</label><textarea id="paste-text" rows="12" spellcheck="false"></textarea></div>
+      <div class="row">
+        <input type="file" id="paste-file" class="visually-hidden" accept=".txt,.md,.markdown,text/plain,text/markdown">
+        <label for="paste-file" class="button small">Open a text file</label>
+      </div>
+      <p>If each message starts with a name, write the names here as they are in the chat. If not, leave these boxes empty.</p>
+      <div class="names">
+        <div class="field"><label for="paste-ai">Your AI in this chat</label><input type="text" id="paste-ai" autocomplete="off"></div>
+        <div class="field"><label for="paste-you">You in this chat</label><input type="text" id="paste-you" autocomplete="off"></div>
+      </div>
+    </div>
+    <div id="paste-step-who" hidden>
+      <div class="names">
+        <div class="field"><label for="paste-title">Title</label><input type="text" id="paste-title" autocomplete="off"></div>
+        <div class="field"><label for="paste-app">App (optional)</label><input type="text" id="paste-app" autocomplete="off"></div>
+        <div class="field"><label for="paste-day">Date (optional, YYYY-MM-DD)</label><input type="text" id="paste-day" inputmode="numeric" autocomplete="off" spellcheck="false"></div>
+      </div>
+      <p id="paste-found" class="status" role="status" aria-live="polite"></p>
+      <details id="paste-left" class="paste-left" hidden><summary id="paste-left-words"></summary><div id="paste-left-list" class="text"></div></details>
+      <div class="row">
+        <button type="button" class="button small" id="paste-swap">Swap every speaker</button>
+        <button type="button" class="button small" id="paste-undo" hidden>Undo</button>
+      </div>
+      <div id="paste-messages" class="paste-messages"></div>
+    </div>
+  </div>
+  <div class="paste-foot">
+    <p id="paste-status" class="status" role="alert" hidden></p>
+    <button type="button" class="button primary" id="paste-find">Find who spoke</button>
+    <button type="button" class="button primary" id="paste-add" hidden>Add this chat</button>
+    <button type="button" class="button" id="paste-back" hidden>Back to the text</button>
+    <button type="button" class="button" id="paste-remove" hidden>Take this chat out</button>
+  </div>
+</dialog>
 
 <dialog id="reader" aria-modal="true" aria-labelledby="reader-title">
   <div class="reader-head">

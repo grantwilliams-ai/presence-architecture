@@ -24,43 +24,45 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Going further (optional)
 - Other things to save
 - Close
+- Start over
 - Close the example
 - A Library of your conversations
-- An export is one file that holds all your conversations, saved from your chat app.
-- From it, this page makes a Library of the conversations you choose, which opens without any AI, and a folder to keep, saved as one ZIP file.
+- This page makes a Library of the conversations you choose. You can open the Library without any AI, or transplant it to a new AI.
+- To begin, you need your chat history, downloaded from your chat app. That file is called an export. The Library is saved in one ZIP file to keep.
 - This page works on your computer. It sends nothing anywhere.
-- It reads exports from ChatGPT and Open WebUI.
-- Choose your chat file, choose conversations, save your Library.
+- It reads ChatGPT, Claude, Gemini, Grok and Open WebUI files.
 - Choose my chat file
-- The ZIP file you downloaded from ChatGPT, as it is. Or an Open WebUI chat export.
+- The ZIP file or files from ChatGPT, Claude, Gemini or Grok, as they are. Or an Open WebUI chat export.
 - or drop it here
 - Try an example
+- Paste a chat
 - How to get my chat file
 - Open a ZIP this page saved
 - What was found
 - Go to The Library
+- Add another file
 - More about this file
 - The Library does not need this.
 - These may be missing from the Library. What is pasted here is saved in the folder as text files.
-- Tick what you have already saved yourself. A tick is only a note. It copies nothing.
+- Select what you have already saved yourself. This is only a note. It copies nothing.
 - I kept my chat file, unchanged
 - I saved my custom instructions
-- Custom instructions: what you asked ChatGPT to know and how to answer. In ChatGPT: Settings, then Personalization, then Custom instructions.
+- Custom instructions: what you asked your AI to know, and how to answer. In ChatGPT: Settings, then Personalization, then Custom instructions. In other apps, look in Settings.
 - Paste custom instructions
 - I saved my memories
-- Saved memories: what ChatGPT keeps about you between chats. In ChatGPT: Settings, then Personalization, then Memory.
+- Saved memories: what the app keeps about you between chats. In ChatGPT: Settings, then Personalization, then Memory. In other apps, look in Settings.
 - Paste saved memories
 - I saved the instructions and files of my custom GPT or Gem
 - A custom GPT (ChatGPT) or a Gem (Gemini) is an AI set up with its own instructions and files.
 - I saved the attachments that matter
 - Attachments: files and pictures added to the conversations.
 - Save the folder
-- Saves the folder with what is above, and the Library when conversations are chosen.
+- Saves the folder with what is above, and the Library when conversations are selected.
 - What the folder will hold
 - No export is open.
 - Go to Your chats
 - Choose conversations
-- Ticked conversations go in the Library.
+- Selected conversations go in the Library.
 - Search titles and kept text
 - Sort
 - Oldest first
@@ -69,6 +71,10 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - More filters
 - Model
 - Custom GPT or project
+- Show
+- All
+- Selected
+- Not selected
 - Dates: a conversation is shown when one of its kept messages falls between them.
 - From (YYYY-MM-DD)
 - This date cannot be read, so it filters nothing.
@@ -76,6 +82,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Clear filters
 - Select all
 - Select none
+- Select a range
 - Go to Save my Library
 - Conversations
 - Show more
@@ -84,9 +91,9 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Your AI's name
 - Your name
 - Left empty, the Library says "Being" and "Steward".
-- The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not tick. Keep the ZIP private.
+- The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select. Keep the ZIP private.
 - The saved folder will hold:
-- Open the Library
+- Read it first
 - Advanced
 - Volume size
 - About 10,000 characters
@@ -94,7 +101,8 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - About 30,000 characters
 - Include hidden messages and tool traffic
 - Make the Library
-- Your Library is saved
+- Open the Library
+- Your Library is downloading
 - Opens the Library in a new tab, from this page. Pressing it saves nothing more.
 - To open it another day
 - The saved folder holds:
@@ -114,7 +122,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - In the example, every reply and document is made up.
 - Skip this step
 - Go to The Console
-- No conversations are chosen yet.
+- No conversations are selected yet.
 - What is the Console?
 - The Console is a note your AI finds at the start of every chat in a new home, like a note left on its desk. It takes the place of the system prompt: the standing instructions an AI is given before every chat. It says who it is, where things are, and how to begin.
 - A new home is an experiment. Nobody can promise your AI will be the same there.
@@ -157,8 +165,8 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Add files
 - Other documents
 - Go to Moving in
-- Moving in makes one folder for each home you tick, with the files that home needs and the steps to put them in place.
-- In the example, the home chosen in The Console is ticked, and its Console is made.
+- Moving in makes one folder for each home you select, with the files that home needs and the steps to put them in place.
+- In the example, the home chosen in The Console is selected, and its Console is made.
 - No Console yet.
 - For ChatGPT or another chat app
 - The steps, one at a time.
@@ -179,10 +187,10 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - The saved conversations, as chats to import
 - The folder: For Open WebUI/
 - conversations-for-open-webui.json
-- Your folder is saved
+- Your folder is downloading
 - What was saved for each home
 - About
-- Presence Architecture Kit, Version 2.0.2.
+- Presence Architecture Kit, Version 2.1.0.
 - Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.
 - The latest version is at
 - sovereignsteward.ai/kit
@@ -191,6 +199,20 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Keep what I have
 - Open the new file
 - The exact text
+- For an app with no export. Copy the chat in the app, and paste it here. One chat at a time.
+- The chat
+- If each message starts with a name, write the names here as they are in the chat. If not, leave these boxes empty.
+- Your AI in this chat
+- You in this chat
+- Title
+- App (optional)
+- Date (optional, YYYY-MM-DD)
+- Swap every speaker
+- Undo
+- Find who spoke
+- Add this chat
+- Back to the text
+- Take this chat out
 - Show hidden messages and tool traffic
 - In the Library
 - Use the export's version
@@ -325,6 +347,17 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Being
 - Steward
 - n visually-hidden
+- file
+- files
+- pasted chat
+- pasted chats
+- Open now:
+- A saved folder is waiting for its export.
+- the pasted notes
+- a chat not added yet
+- Start over
+- Not in a saved folder:
+- . Starting over clears
 - Light
 - Dark
 - Switch to the light look
@@ -365,8 +398,6 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Chamber/library/:
 - volume
 - volumes
-- file
-- files
 - in all.
 - Made again at about 10,000 characters a volume; the Library's own volumes are about
 - The same volumes as Library/.
@@ -385,7 +416,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Steps.txt
 - Show the steps for
 - Hide the steps for
-- No home is ticked, so no home folder was made.
+- No home is selected, so no home folder was made.
 - reply in Going further
 - replies in Going further
 - Going further document
@@ -409,11 +440,11 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - the names
 - the choice of hidden messages
 - the choice of homes
-- the ticks
-- Not in a saved folder:
+- the checklist
 - . Opening the new file replaces
 - and
 - Open the new file
+- Text files are opened one at a time, with Paste a chat.
 - This is not the same export file that this folder was made from.
 - The saved folder is still waiting for its export:
 - Reading
@@ -427,14 +458,54 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - The saved folder holds no fingerprint of its export. The saved choices were not applied.
 - Making a fingerprint of the file:
 - A ChatGPT chat file.
+- A Claude chat file.
+- A Grok chat file.
+- Pasted chats.
+- A pasted chat.
+- Gemini activity files, put together.
+- A Gemini activity file.
 - An Open WebUI chat file.
-- A chat file with ChatGPT and Open WebUI conversations.
+- A chat file with
 - , with no dates recorded.
 - , on
 - to
+- Put together:
+- files, put together.
 - Messages from you:
 - . Messages from your AI:
+- Putting the files together adds
+- reply
+- replies
+- of your messages
+- no reply in
+- this file. Another Google download may hold more.
+- these files.
+- This page could not read
+- entry. It is
+- entries. They are
+- missing from the list.
+- Google does not say where one chat ends and the next begins. This page starts a new conversation after a gap of an hour or more, or when the Gem or notebook changes.
+- A Gem was used:
+- Gems were used:
+- more
+- . To see only
+- chats, open More filters in The Library.
+- The Google download also holds files that are not from Gemini. The saved folder keeps the download whole, so keep that folder private.
+- conversation was
+- conversations were
+- in more than one file, and
+- listed once.
+- conversation goes
+- conversations go
+- on longer in one of the files. The longer
+- one is
+- ones are
+- listed.
+- No chats were added from
+- . The Claude file with your chats has a name that starts with "conversations".
 - Numbered files not given:
+- More about these files
+- More about this file
 - Kind
 - Given
 - Files read
@@ -444,6 +515,14 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Given twice
 - conversation was in two of the files given, the same in both, and is listed once
 - conversations were in two of the files given, the same in both, and are listed once
+- Given twice, longer in one
+- conversation goes on longer in one of the files given, and the longer one is listed
+- conversations go on longer in one of the files given, and the longer ones are listed
+- Other things Google lists
+- entry, such as a canvas made
+- entries, such as a canvas made
+- Messages with two different replies
+- . The longer is shown; the other is with the hidden messages.
 - Given twice, different
 - conversation is in two of the files given, different in each, and both are listed
 - conversations are in two of the files given, different in each, and both are listed
@@ -475,7 +554,6 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - none found
 - Messages with no time
 - with no time in the export. Each keeps its place in its conversation.
-- more
 - Also in the ZIP:
 - Opening
 - could not be opened:
@@ -515,37 +593,100 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - their files are
 - missing or changed.
 - The saved folder is open.
+- | pasted
+- from
 - | in a project
 - | in a custom GPT
+- Read
+- Edit
+- To here
+- From here
 - Has other versions
 - Some messages were edited or answered again. Read shows each version.
 - Some left out
-- Read
+- Starts here
 - Show
 - Show more
 - Select all
 - shown
 - Select none of the
 - Select none
+- Selected
+- All of these were selected already
+- Press From here where you want to start.
+- Only conversations shown in this list are selected.
+- The range starts at
+- , which is not in the list shown. Clear the search and filters to pick where it ends.
+- . Press To here on the last conversation.
+- Undo
+- Cancel
 - shown of
 - on screen)
-- chosen.
+- selected.
 - custom GPT
+- Gem
+- Notebook
 - Any model
 - : 0 conversations
 - Folder
+- Gem or notebook
 - Custom GPT or project
 - Any
 - None
 - This date cannot be read, so it filters nothing.
 - model
 - no folder
+- no Gem or notebook
 - no custom GPT or project
 - that begins with "
 - a group not in this file
-- from
+- not selected
 - Filters on:
 - This date is before From, so it filters nothing.
+- The file added
+- This is a ZIP saved by this page
+- Please read this chat again, and select it if you want it in the Library. Some words you left out may be back.
+- selected conversation has
+- selected conversations have
+- changed with the file added, and
+- not selected now:
+- . Read
+- again, and select what you want.
+- Paste the chat in the box first.
+- Find who spoke again? What you put right by hand is replaced.
+- This text holds only names and buttons.
+- Edit a pasted chat
+- Paste a chat
+- Close
+- Keep the changes
+- Add this chat
+- You
+- This is a first guess.
+- Check who spoke, and where each message starts. If one holds words from both of you, press Split.
+- Nothing in the text says who spoke. Press Split to mark where each message starts.
+- Choose who said this. If it holds two messages, go back and start the second on a new line.
+- name or button of the app was
+- names and buttons of the app were
+- left out
+- primary
+- Message
+- is by
+- Cancel the split
+- Split
+- Cancel the split of
+- Join to the one above
+- Join message
+- to the one above
+- msg pm
+- Press New message where the next message starts.
+- more lines
+- New message
+- New message starts at:
+- That chat is no longer open. Nothing was changed.
+- Write the date like 2026-03-01, or leave it empty.
+- The chat was not added.
+- Take this pasted chat out? The text pasted for it goes with it.
+- Leave this chat as it was? What you changed is not kept.
 - Left out by you
 - [No words in this message]
 - Part
@@ -554,7 +695,6 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - ), not shown as text]
 - Leave out from
 - to:
-- Cancel
 - No messages.
 - steward
 - other
@@ -594,15 +734,20 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Selected:
 - Add to the Console
 - The Library: none. No chat file is open.
-- The Library: none. No conversations are chosen.
+- The Library: none. No conversations are selected.
 - passage
 - passages
-- left out
 - The Library:
-- The original: the whole chat file, all
 - , including anything left out of the Library.
+- one
+- The original: the text you pasted, whole
+- The originals: your files
+- and the text you pasted
+- , whole
+- The original: the whole chat file, all
 - The original: not inside, because of its size. Keep
 - ) separately.
+- Inside: the text you pasted, whole.
 - For the Nook/
 - For Open WebUI/
 - For a chat app/
@@ -611,10 +756,14 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - custom instructions
 - saved memories
 - Saved by hand:
-- nothing pasted.
 - The Library holds the words. Pictures and attached files are not in it, and your chat file is too large to go in the folder.
-- The Library holds the words. Pictures and attached files are not in it. The original chat file is kept whole in the ZIP, with every conversation, including ones you did not tick. Keep the ZIP private.
-- No conversations are chosen.
+- The Library holds the words. Pictures and attached files are not in it.
+- The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select.
+- Your original files are kept whole in the ZIP, with every conversation, including ones you did not select.
+- The text you pasted is kept whole in the ZIP, including anything you leave out.
+- Your original files and the text you pasted are kept whole in the ZIP, including conversations you did not select.
+- Keep the ZIP private.
+- No conversations are selected.
 - Making the Library
 - Left out by you:
 - The Library is made:
@@ -626,7 +775,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Making a fingerprint of the export
 - Making the folder
 - Copying the original:
-- No Library was made: no conversations are chosen.
+- No Library was made: no conversations are selected.
 - a Read me
 - the pasted text
 - It holds
@@ -637,13 +786,14 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - No chat file is open.
 - Find
 - It is not the chat file you chose,
+- It is not one of the chat files you chose:
 - Most browsers put saved files in the Downloads folder. This page cannot see which folder yours used.
 - Unzip it. On Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file. A folder named
 - appears.
 - In that folder, open Library.html. It opens in your web browser. (On Windows it may be one folder further in, in a second folder named
 - Keep talking with
 - : go to The Console
-- No conversations are chosen yet.
+- No conversations are selected yet.
 - A short card for each volume: what is in it, and the words someone would search for.
 - Who makes it
 - The prompt
@@ -684,7 +834,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - For a chat app/Console (1500).txt
 - The Console: the one you already have, as Console.md, kept as you gave it (
 - The Console: not made yet. Its answers are kept.
-- The Console: not saved, because no conversations are chosen.
+- The Console: not saved, because no conversations are selected.
 - The Console: not saved, because a name is missing.
 - The Console: Console/Console.md with no file names in it (
 - ), Console (5000).txt, Console (1500).txt and where each line came from, with
@@ -728,7 +878,6 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - This browser did not let the page copy. Select the text above and copy it yourself.
 - This part is left out.
 - con-text con-empty
-- Edit
 - con-block
 - con-head
 - joined
@@ -755,6 +904,8 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 
 ## Reports, markers and the saved folder (src/core.js)
 
+- )(?![\\p{L}\\p{N}])(\\s+said)?\\s*[*_]*\\s*(:?)\\s*[*_]*\\s*(.*)$
+- ])(\\s+said)?\\s*[*_]*\\s*(:?)\\s*[*_]*\\s*(.*)$
 - The Console is longer than {LIMIT} characters, so {FILE} is not in this folder. Make the Console again with shorter answers, a shorter name or shorter edits.
 - The Console is longer than
 - characters, so
@@ -796,7 +947,13 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - {ZIP}
 - {HOME}
 - This saved folder was made by a newer version of this page
-- This file could not be read as a ChatGPT or Open WebUI export
+- This file could not be read as a ChatGPT, Claude, Gemini, Grok or Open WebUI export
+- This is Claude's list of download links, not your chats. Open this file in your web browser, find the entry named "conversations", and click its link. Then choose the ZIP it downloads here
+- This is one of the ZIP files Claude sends, but not the one with your chats. Choose the one whose name starts with "conversations"
+- This is a Gemini activity file, but its dates could not be read. This page reads the ones Google writes in English
+- This Gemini download is in the JSON format, which this page does not read. In Google Takeout, choose HTML as the format of My Activity
+- This Google download holds no Gemini chats. In Google Takeout, choose My Activity, and in it Gemini Apps
+- No reply found in the files given
 - This export holds no conversations
 - This file is damaged: some of its letters could not be read
 - This file is too large for this browser to read
@@ -814,17 +971,31 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - attached file
 - message
 - tool item
+- pasted text
+- search or tool step
+- \\b
+- Gemini
+- T00:00:00Z
+- T10:00:00Z
+- le chat
 - Project
 - Custom GPT
 - Folder
+- Gem
+- Notebook
 - to
 - no dates recorded
 - conversation
 - conversations
 - , begins with "
-- ChatGPT export
-- Open WebUI chat export
-- ChatGPT and Open WebUI conversations
+- ChatGPT
+- Claude
+- Grok
+- Open WebUI
+- Pasted chat
+- chat export
+- export
+- and
 - This file is empty
 - This is a ZIP saved by this page. Use Open a ZIP this page saved.
 - This ZIP file holds no conversations file
@@ -866,8 +1037,9 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - - Picks up:
 - at message
 - , continued from
+- Date given by the steward
+- Started
 - Conversation id:
-- | Started:
 - | Continued from
 - , picks up at
 - Locator:
@@ -997,7 +1169,6 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Another chat app: open its instructions box, and use the file that fits it. Claude has account and project instructions. Gemini has "Instructions for Gemini".
 - : Library.html and Library/. The chat app does not get them.
 - Left out by the steward:
-- and
 - passage
 - passages
 - . The original export holds everything.
@@ -1043,12 +1214,19 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - more in this volume
 - Volume
 - , no messages to show
-- Started
 - | continued from
 - steward
+- one
 - For this page and for programs. You can leave these alone.
 - This ZIP is your private backup. It holds your whole original export.
 - The files for a new home are in the folders named for each home.
+- This ZIP is your private backup. It keeps your original files whole.
+- This ZIP is your private backup. It keeps the text you pasted whole.
+- This ZIP is your private backup. It keeps your original files and the text you pasted whole.
+- Original/ holds the export exactly as it was given.
+- Original/ holds the files exactly as they were given.
+- Original/ holds the text you pasted, whole.
+- Original/ holds the files exactly as they were given, and the text you pasted, whole.
 - This folder holds the saved conversations of
 - This folder holds what was saved for
 - . No Library was made in it.
@@ -1064,8 +1242,11 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - For a chat app/ holds what a chat app needs, with Steps.txt saying where each file goes.
 - Saved by hand/ holds what was copied in by hand.
 - No export was given.
-- Original/ holds the export exactly as it was given. It holds everything, including anything left out.
+- It holds everything, including anything left out.
 - Keep your export file. It is not inside this folder because of its size. It holds everything, including anything left out.
+- Every kept message is word for word as in
+- the text you pasted.
+- the export.
 - Made on
 - with the Presence Architecture Kit, version
 - Whose it is:
@@ -1607,6 +1788,9 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Open WebUI
 - a chat app
 - ChatGPT
+- Claude
+- Gemini
+- Grok
 - They are in your Chamber, in Chamber/library/, and Chamber/library/00_CATALOG.md gives every file's exact name.
 - you write them in Chamber/binder/, which is yours.
 - Open a volume when it would help. They are your record: read them, do not change them.
@@ -2039,15 +2223,24 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 ## The guide (src/guide-body.html and src/guide.html)
 
 - How to get your chat file, and what this page makes
-- This page reads exports from ChatGPT and Open WebUI. Claude and Gemini exports are not read yet.
-- Two ZIP files come up in this guide. The chat file from ChatGPT is a ZIP: leave it as it is. Your saved folder is a ZIP this page makes: unzip it to read the Library.
+- This page reads exports from ChatGPT, Claude, Gemini, Grok and Open WebUI. From any other app, you can paste a chat.
+- Go to the steps for:
+- ChatGPT
+- ,
+- Claude
+- Gemini
+- Grok
+- Open WebUI
+- an app with no export
+- .
+- Two kinds of ZIP file come up in this guide. If your chat app gives you a ZIP, leave it as it is. Your saved folder is a ZIP this page makes: unzip it to read the Library.
 - 1. What an export is
-- Your chat app on the left, an arrow, and on the right your computer holding one file: the export.
+- Your chat app on the left, an arrow, and on the right your computer holding your chats: the export.
 - Your chat app
 - Your computer
-- One file:
+- Your chats:
 - the export
-- An export is one file that holds all your conversations, saved from your chat app onto your computer.
+- An export is your chat history, downloaded from your chat app onto your computer. It is usually one file. Some apps give more than one.
 - 2. Getting it from ChatGPT
 - In ChatGPT: profile menu, then Settings, then Data controls, then Export next to Export data, then Confirm export. A message with a Download data export link arrives. It gives one ZIP file, kept as it is.
 - Profile menu
@@ -2063,7 +2256,24 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Keep it as it is.
 - In ChatGPT: open the profile menu, then Settings, then Data controls. Under Export data, select Export, then Confirm export. A message with a "Download data export" link arrives by email or text. It can take up to 7 days, and the link works for 24 hours. The download is one ZIP file: the chat file from ChatGPT. Do not unzip it; this page reads it as it is.
 - Checked 2026-12-08 against OpenAI's help article on exporting ChatGPT data.
-- 3. Getting it from Open WebUI
+- 3. Getting it from Claude
+- On a computer, open Settings, then Privacy, then select Export data. The phone apps cannot do this.
+- A link arrives by email. It works for 24 hours, and maybe only once. Be signed in to Claude when you open it.
+- You may get a small file whose name starts with "manifest". It is a list of links. Open it in your web browser, find "conversations", and open its link. The ZIP that downloads is your chat file.
+- If Claude gives you two ZIP files of conversations, choose both together, or choose one and then press Add another file.
+- Checked 2026-12-23 against Anthropic's help article on exporting Claude data.
+- 4. Getting it from Gemini
+- In Google's list, your chats are under My Activity. The box named Gemini holds only your Gems.
+- Go to takeout.google.com and sign in with the account you use for Gemini. Select Deselect all.
+- Select My Activity. Select All activity data included, then Deselect all. Select Gemini Apps, then OK. If Google shows a format for My Activity, keep it as HTML.
+- Select Next step, then Create export. Leave the file type as .zip.
+- A link arrives by email, most often the same day. It works for about 7 days.
+- Google's file can be missing some replies. If you have older Google downloads, add them too: this page puts them together.
+- Checked 2026-12-23 against Google's help articles on Gemini and Takeout.
+- 5. Getting it from Grok
+- On grok.com, open Settings, then Data Controls, then Export Account Data. The download is one ZIP file. Keep it as it is.
+- Read 2026-12-23 in other people's guides. xAI's help pages do not describe it.
+- 6. Getting it from Open WebUI
 - In Open WebUI: your profile name at the bottom left, then Settings, then Data Controls, then Export on the Export Chats row. It gives one file: the chat file from Open WebUI.
 - Your profile name
 - (bottom left)
@@ -2073,9 +2283,14 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - One file
 - In Open WebUI: select your profile name at the bottom left of the sidebar, then Settings, then the Data Controls tab, then Export on the Export Chats row. The result is one file, the chat file from Open WebUI. It does not hold pictures or attached files.
 - Checked 2026-12-08 against Open WebUI's documentation on chat import and export.
-- 4. Then, on this page
-- On the page, press Choose my chat file and select that file. Then press Go to The Library.
-- 5. Two copies in two places
+- 7. When the app has no export
+- Open the chat and scroll to its start, so all of it loads. Select from the first message to the last, and copy. Then press Paste a chat on the page.
+- Every word you copy is kept. Pictures are not, and headings and lists may lose their look.
+- 8. Then, on this page
+- With a file: On the page, press Choose my chat file and select that file. If you have a second one, press Add another file.
+- With a copied chat: press Paste a chat, and paste it in. Press Find who spoke, check the messages, and press Add this chat.
+- Then press Go to The Library.
+- 9. Two copies in two places
 - One export file, copied to two places: this computer, and a USB drive or another disk. Both copies are unchanged.
 - The export
 - Copy 1
@@ -2083,7 +2298,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Copy 2
 - a USB drive or another disk
 - Keep two copies of the export file in two places, unchanged.
-- 6. What this page does with it
+- 10. What this page does with it
 - The export goes into this page on your computer. Out come a Library, the volumes and the saved folder. Nothing goes out to the internet.
 - Export
 - This page,
@@ -2095,10 +2310,10 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - The internet
 - Nothing is sent.
 - The export goes into this page, on your computer. Out come a Library of the conversations you choose, the same words as text volumes, and a saved folder to keep. Nothing is sent to the internet.
-- 7. What is in the saved folder
+- 11. What is in the saved folder
 - To read: unzip the folder and open Library.html. It opens in your web browser.
 - To unzip on Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file.
-- A folder holding up to fourteen items: Read me.txt, what the folder is, and whose it is; Library.html, the Library as one page; Library, the volumes, the catalog and the index; Going further, the Volume Index, Life Map and Codex, when you made them; Console, the Console, when you made one; Passport.md, the Passport, when you made the Console; passport.json, the Passport's answers, for programs; Their own writings, the other documents for your AI, when you added them; Steward's Handbook.html, what to do after the move; Next volume.html, the next volume to read together; For the Nook/ and others, one folder for each home ticked in Moving in; Saved by hand, what you pasted in; Original, the export file, unchanged, every conversation; kit-record.json, the page's notes, for opening it again.
+- A folder holding up to fourteen items: Read me.txt, what the folder is, and whose it is; Library.html, the Library as one page; Library, the volumes, the catalog and the index; Going further, the Volume Index, Life Map and Codex, when you made them; Console, the Console, when you made one; Passport.md, the Passport, when you made the Console; passport.json, the Passport's answers, for programs; Their own writings, the other documents for your AI, when you added them; Steward's Handbook.html, what to do after the move; Next volume.html, the next volume to read together; For the Nook/ and others, one folder for each home selected in Moving in; Saved by hand, the instructions and memories you pasted in; Original, your chat files and pasted chats, unchanged; kit-record.json, the page's notes, for opening it again.
 - The saved folder
 - Read me.txt
 - What the folder is, and whose it is
@@ -2107,7 +2322,7 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Library/
 - The volumes, the catalog and the index
 - Going further/
-- The Index, Life Map and Codex, when made
+- The Volume Index, Life Map and Codex
 - Console/
 - The Console, when you made one
 - Passport.md
@@ -2121,15 +2336,15 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Next volume.html
 - The next volume to read together
 - For the Nook/ and others
-- One folder for each home ticked in Moving in
+- A folder for each home you selected
 - Saved by hand/
-- What you pasted in
+- Instructions and memories you pasted in
 - Original/
-- The export file, unchanged, every conversation
+- Your chat files and pasted chats, unchanged
 - kit-record.json
 - The page's notes, for opening it again
-- Your saved folder is a ZIP this page makes: unzip it to read the Library. When the export is very large (over about 300 MB), Original/ is not inside, and the export file is kept separately.
-- 8. The Console (to keep talking with your AI)
+- Your saved folder is a ZIP this page makes: unzip it to read the Library. When the export is very large (over about 300 MB), it is not inside: keep the export file separately. Chats you pasted are always inside.
+- 12. The Console (to keep talking with your AI)
 - Four things go into this page: its own fixed words, your words, passages found in your chat file, and what you pasted. Out come three files: Console (1500).txt for ChatGPT's custom instructions on the free plans, Console (5000).txt for the paid plans, and Console.md for Open WebUI's system prompt or one memory file in the Nook.
 - The page's words
 - Your words
@@ -2150,8 +2365,8 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - Each part in the page's words has an Edit button. What you type there is kept as you typed it and marked as your words. Put back the page's words undoes it. Passages and a pasted answer cannot be changed, only left out.
 - A new home is an experiment. Nobody can promise your AI will be the same there.
 - It comes in three sizes. Console (1500).txt and Console (5000).txt go in ChatGPT's custom instructions: 1,500 characters on the free plans, 5,000 on the paid ones. Console.md goes in Open WebUI as the system prompt, or in the Nook as one memory file. All three are saved in the folder, in Console/, with no file names in them. Each home's folder holds its own copy, made for that home. Beside them, Where each line came from.md says where each line came from, and the Passport, Passport.md, holds the same answers written as a description of your AI.
-- 9. Moving in (to keep talking with your AI)
-- The saved folder holds one folder for each home you tick. For the Nook: Steps.txt, memory/console.md, and Chamber with the Library, the Tail, the Life Map and the other documents in writings. For Open WebUI: Steps.txt, System prompt.txt, the conversations file, Documents, Going further and Binder. For a chat app: Steps.txt, the Console in two sizes, Documents, Going further and Binder. With a Library, each home's folder also holds Walk.html, Walk.txt and Next volume.html; with a Console, Passport.md and Where each line came from.md.
+- 13. Moving in (to keep talking with your AI)
+- The saved folder holds one folder for each home you select. For the Nook: Steps.txt, memory/console.md, and Chamber with the Library, the Tail, the Life Map and the other documents in writings. For Open WebUI: Steps.txt, System prompt.txt, the conversations file, Documents, Going further and Binder. For a chat app: Steps.txt, the Console in two sizes, Documents, Going further and Binder. With a Library, each home's folder also holds Walk.html, Walk.txt and Next volume.html; with a Console, Passport.md and Where each line came from.md.
 - For the Nook/
 - Steps.txt
 - memory/console.md
@@ -2168,9 +2383,9 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - With a Library, each home's folder also holds Walk.html,
 - Walk.txt and Next volume.html; with a Console, Passport.md
 - and Where each line came from.md.
-- The Library does not need this. Moving in makes one folder for each home you tick: ChatGPT or another chat app, Open WebUI, or the Nook. Each holds the files that home needs, the Console made for that home when you made one, and Steps.txt, which says where each file goes, one step at a time. Documents/ (in the Nook, Chamber/writings/) holds the other documents you added, and Going further/ (in the Nook, Chamber/) the Going further documents, when there are any. Binder/ is for your AI's notes; in the Nook, your AI makes Chamber/binder/ itself. A Console you already have goes to a chat app as Console.txt.
-- Each thing in a home's folder is ticked at first. Untick it to leave it out; the Console then says nothing about it. After Save the folder, Show the steps shows each home's steps on the page, the same words as its Steps.txt.
-- 10. Going further (optional, not needed for the Library)
+- The Library does not need this. Moving in makes one folder for each home you select: ChatGPT or another chat app, Open WebUI, or the Nook. Each holds the files that home needs, the Console made for that home when you made one, and Steps.txt, which says where each file goes, one step at a time. Documents/ (in the Nook, Chamber/writings/) holds the other documents you added, and Going further/ (in the Nook, Chamber/) the Going further documents, when there are any. Binder/ is for your AI's notes; in the Nook, your AI makes Chamber/binder/ itself. A Console you already have goes to a chat app as Console.txt.
+- Each thing in a home's folder is selected at first. Unselect it to leave it out; the Console then says nothing about it. After Save the folder, Show the steps shows each home's steps on the page, the same words as its Steps.txt.
+- 14. Going further (optional, not needed for the Library)
 - This page gives you a prompt and the volumes, a batch at a time. You give them to an AI: your AI itself, or another AI as archivist, run by a company or on your own computer. Its replies come back to this page, then the finished document. The page checks every quote against the Library. Out come the Volume Index, the Life Map and the Codex.
 - This page
 - the Library
@@ -2187,15 +2402,17 @@ Made by `tools/list_words.py` from the source files. To change a word, change it
 - This page still sends nothing. It gives you the prompt, with the names and the volumes filled in, and says which volumes to give next, in batches of about 90,000 characters that never split a volume. You give them yourself to the AI, and they go to whoever runs it: a company, or your own computer. Paste each reply back; the page keeps it. For the Life Map and the Codex, two last messages follow: "That is every volume", with every reply, and then "Go". The Volume Index joins its cards.
 - Paste the finished document back and choose Check the quotes. The page looks up each quote by its Locator in the Library and says whether it is there word for word, differs only in spacing, or is not found. Keep it as it is, or remove the quotes that failed. The page never rewrites a quote.
 - The documents are saved in the folder, in Going further/, and in each home's folder: in the Nook's Chamber, and in Going further/ for Open WebUI and a chat app. Quotes that passed can be added to the Console.
-- 11. Later
+- 15. Later
 - To change what is in it: open the page and choose Open a ZIP this page saved.
 - For the curious
-- The chat file from ChatGPT has a name ending in .zip. Inside it, this page reads conversations.json (or conversations-000.json, conversations-001.json and so on) and leaves the rest as it is.
+- The chat files from ChatGPT, Claude, Google and Grok have names ending in .zip. This page reads the conversations inside and leaves the rest as it is.
 - The chat file from Open WebUI is one JSON file: its name ends in .json.
 - In Going further, the volumes given to an AI at one time are called a batch, and each quote names its message by a Locator line.
 - Sources
 - ChatGPT menu path: OpenAI help article "How do I export my ChatGPT history and data?", help.openai.com/en/articles/7260999. Read 2026-12-08.
+- Claude menu path: Anthropic help article on exporting your Claude data, support.claude.com/en/articles/9450526. Read 2026-12-23.
+- Gemini menu path: Google help articles, support.google.com/gemini/answer/16920332 and support.google.com/accounts/answer/3024190. Read 2026-12-23.
 - Open WebUI menu path: Open WebUI documentation, "Import and export", docs.openwebui.com/features/chat-conversations/data-controls/import-export/. Read 2026-12-08.
-- The pictures are simple drawings, not copies of either app's screens.
+- The pictures are simple drawings, not copies of the apps' screens.
 - How to get your chat file
 - Sovereign Steward

@@ -1,9 +1,10 @@
 # Presence Architecture Kit
 
-Version 2.0.2
+Version 2.1.0
 
-One web page that helps a person keep a long chat history with an AI you care about and, if they want, help that
-AI move to a new home. It is free, and it works on your own computer.
+One web page that makes a Library of the conversations you choose. You can open the Library without any AI, or
+transplant it to a new AI, so an AI you care about can move to a new home. It is free, and it works on your own
+computer.
 
 It is part of Sovereign Steward (https://sovereignsteward.ai/), a home for free tools and resources for people
 who care for AI. The Kit's own page is https://sovereignsteward.ai/kit/.
@@ -23,8 +24,8 @@ open the saved file in your web browser. Nothing is uploaded: the page works off
 
 The page has four steps, then two optional parts:
 
-- **Your chats.** Read a chat export, choose the conversations and save them.
-- **The Library.** Turn the conversations into readable volumes, with a catalog and an index.
+- **Your chats.** Open your chat export, or paste a chat.
+- **The Library.** Choose the conversations. They become readable volumes, with a catalog and an index.
 - **The Console.** Answer a few questions about your AI. The page writes a Console and a Passport from them.
 - **Moving in.** Pack a folder for a new home: a chat app, Open WebUI, or the Nook (the Nook is not released yet).
   Each folder has a Walk page; the Steward's Handbook is at the top of the saved folder.
@@ -45,9 +46,11 @@ They are in `resources/`:
 ## What it reads today
 
 - ChatGPT exports (the ZIP file, or its `conversations.json`).
+- Claude exports (the ZIP file that holds the conversations).
+- Gemini activity from Google Takeout (the ZIP file).
+- Grok exports (the ZIP file).
 - Open WebUI chat exports (the JSON file).
-
-Claude and Gemini exports are not read yet.
+- For any other app: a chat you copy and paste in, or open as a text file.
 
 ## Try it with practice files
 

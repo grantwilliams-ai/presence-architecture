@@ -14,7 +14,8 @@ const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'test-output', 'chromium');
+// parts run at the same time each keep their own folder
+const OUT = path.join(ROOT, 'test-output', 'chromium' + (process.env.CHROMIUM_ONLY ? '-' + process.env.CHROMIUM_ONLY.replace(/,/g, '-') : ''));
 const PAGE = 'file://' + path.join(ROOT, 'dist', 'presence-kit-page.html');
 const PRACTICE = path.join(ROOT, 'practice');
 // CHROMIUM_ONLY=flow,look,layout,sweep,sr,kbd runs only those parts (all when unset)
@@ -110,8 +111,14 @@ async function main() {
   });
 
   let scheme = 'light', width = 1200;
+  let lookScript = null;
   const setView = async (sch, w, h) => {
     scheme = sch; width = w;
+    // the page is dark until its switch is pressed: the look asked for is set as that switch keeps it
+    const look = `try { localStorage.setItem('presence-kit-theme', '${sch}'); } catch (e) {} if (document.documentElement && document.getElementById('theme-switch')) document.documentElement.setAttribute('data-theme', '${sch}');`;
+    if (lookScript) await P('Page.removeScriptToEvaluateOnNewDocument', { identifier: lookScript });
+    lookScript = (await P('Page.addScriptToEvaluateOnNewDocument', { source: look })).identifier;
+    await P('Runtime.evaluate', { expression: look });
     await P('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: sch }] });
     await P('Emulation.setDeviceMetricsOverride', { width: w, height: h || 900, deviceScaleFactor: 1, mobile: false });
   };
@@ -321,15 +328,15 @@ async function main() {
     await typeInto('#search', '');
     await sleep(500);
     await click('#select-all', 'Select all');
-    check('Select all chooses all 286', /286 chosen\.$/.test(await ev('document.getElementById("chosen-count").textContent')), await ev('document.getElementById("chosen-count").textContent'));
+    check('Select all chooses all 286', /286 selected\.$/.test(await ev('document.getElementById("chosen-count").textContent')), await ev('document.getElementById("chosen-count").textContent'));
     await shot('03-library');
-    // Open the Library (before saving): the book in a new tab 
+    // Read it first (before saving): the book in a new tab 
     targetsCreated.length = 0;
-    await click('#look-book', 'Open the Library (before saving)');
+    await click('#look-book', 'Read it first (before saving)');
     await waitFor('!!window.PresencePage.state.bookUrl', 30000);
     await sleep(1500);
     const looked = targetsCreated.filter((t) => /^blob:/.test(t.url) || t.url === '' || t.url === 'about:blank');
-    check('Open the Library (before saving) opens the book in a new tab', looked.length === 1, JSON.stringify(targetsCreated) + ' popups blocked? ' + consoleErrors.join(' | '));
+    check('Read it first (before saving) opens the book in a new tab', looked.length === 1, JSON.stringify(targetsCreated) + ' popups blocked? ' + consoleErrors.join(' | '));
     for (const lt of looked) await send('Target.closeTarget', { targetId: lt.targetId }).catch(() => {});
     markDownloads();
     await click('#save-book', 'Save my Library');
@@ -427,7 +434,7 @@ async function main() {
     // ---------------------------------------------------------------- reopen the saved folder
     await load();
     await setFiles('#pick-saved', [gptZip]);
-    check('Open a ZIP this page saved: the 286 chosen come back', await waitFor('window.PresencePage.state.loaded && /286 chosen\\.$/.test(document.getElementById("chosen-count").textContent) && document.getElementById("being-name").value === "GPT-4o"', 40000), await ev('document.getElementById("chosen-count").textContent'));
+    check('Open a ZIP this page saved: the 286 selected come back', await waitFor('window.PresencePage.state.loaded && /286 selected\\.$/.test(document.getElementById("chosen-count").textContent) && document.getElementById("being-name").value === "GPT-4o"', 40000), await ev('document.getElementById("chosen-count").textContent'));
 
     // ---------------------------------------------------------------- the example: Going further with the mouse
     await load();
@@ -710,8 +717,8 @@ async function main() {
     const r1 = await evJ('({ theme: document.documentElement.getAttribute("data-theme"), label: document.getElementById("theme-switch").textContent, bg: getComputedStyle(document.body).backgroundColor })');
     await load();
     const r2 = await evJ('({ theme: document.documentElement.getAttribute("data-theme"), label: document.getElementById("theme-switch").textContent })');
-    check('storage refused: the page opens dark, the switch still changes the look, and a reload goes back to the system setting, with no error',
-      r0.page === 'object' && r0.theme === null && r0.label === 'Light' && r0.bg === 'rgb(12, 20, 21)' && r1.theme === 'light' && r1.label === 'Dark' && r1.bg === 'rgb(244, 241, 233)' && r2.theme === null && r2.label === 'Light' && !consoleErrors.length,
+    check('storage refused: the page opens dark, the switch still changes the look, and a reload goes back to dark, with no error',
+      r0.page === 'object' && r0.theme === 'dark' && r0.label === 'Light' && r0.bg === 'rgb(12, 20, 21)' && r1.theme === 'light' && r1.label === 'Dark' && r1.bg === 'rgb(244, 241, 233)' && r2.theme === 'dark' && r2.label === 'Light' && !consoleErrors.length,
       JSON.stringify([r0, r1, r2, consoleErrors.slice(0, 3)]));
     await P('Page.removeScriptToEvaluateOnNewDocument', { identifier: refuse.identifier });
     consoleErrors.length = 0;
@@ -951,7 +958,7 @@ async function main() {
       check(`keyboard ${sch}: after a conversation's box comes its Read button, named with the title`, f.tag === 'button' && /^Read \S/.test(f.name), f.name);
       await key('Tab'); await key('Space');
       await key('Tab'); await key('Tab'); await key('Space');
-      check(`keyboard ${sch}: Space ticks conversations in the list`, /3 chosen\.$/.test(await ev('document.getElementById("chosen-count").textContent')), await ev('document.getElementById("chosen-count").textContent'));
+      check(`keyboard ${sch}: Space ticks conversations in the list`, /3 selected\.$/.test(await ev('document.getElementById("chosen-count").textContent')), await ev('document.getElementById("chosen-count").textContent'));
       await shot('kbd-03-list-ticked');
       // Show more: Tab to it, Enter; where does focus go
       // (the list shows 300 at a time: with 286, Show more is not there to reach)
@@ -1030,7 +1037,7 @@ async function main() {
       await key('Enter');
       const kz = await waitDownload(60000);
       f = await focusInfo();
-      check(`keyboard ${sch}: Save my Library (Enter) saves, and focus goes to Your Library is saved`, !!kz && f.id === 'done', f.id);
+      check(`keyboard ${sch}: Save my Library (Enter) saves, and focus goes to Your Library is downloading`, !!kz && f.id === 'done', f.id);
       await shot('kbd-05-done-focus');
       t = await tabTo(byId('done-console'), 10);
       check(`keyboard ${sch}: Tab from the done card reaches Keep talking with...: go to The Console`, t.ok, t.passed.map((x) => x.id).join(' '));
@@ -1189,7 +1196,7 @@ async function main() {
       await key('Enter');
       const mz = await waitDownload();
       f = await focusInfo();
-      check(`keyboard ${sch}: Save the folder (Enter) saves; focus goes to Your folder is saved`, !!mz && f.id === 'mi-done', f.id);
+      check(`keyboard ${sch}: Save the folder (Enter) saves; focus goes to Your folder is downloading`, !!mz && f.id === 'mi-done', f.id);
       await shot('kbd-09-moving-done');
       t = await tabTo((x) => /^Show the steps for /.test(x.name), 5);
       await key('Space', { wait: 200 });

@@ -203,9 +203,9 @@ test('a Console that already has a header is written with one header only, and t
   assert.ok(!file(f, 'For the Nook/Where each line came from.md').includes('header the Nook needs'), 'no word of a header the page did not add');
 });
 
-test('a Console the person brought is held to the Nook\'s limit, header counted, as a made one is', async () => {
+test('a Console the person brought is held to the Nook\'s limit, header not counted, as a made one is', async () => {
   const s = await exampleMoving();
-  const limit = C.NOOK_READ_MAX - C.NOOK_HEADER.length;
+  const limit = 5500;
   CON.setOwn(s.S.console, 'x'.repeat(limit + 1), 'file', 'long.md');
   s.S.console.mode = 'own';
   assert.ok(CON.ownOn(s.S.console));
@@ -217,17 +217,17 @@ test('a Console the person brought is held to the Nook\'s limit, header counted,
   assert.equal(s.get('mi-nook-console').textContent, C.ownTooLongLine('memory/console.md', limit));
   // the other homes take it whole, as before
   assert.ok(file(f, 'For Open WebUI/System prompt.txt').length === limit + 1);
-  // one character less fits, header and all
+  // one character less fits
   CON.setOwn(s.S.console, 'x'.repeat(limit), 'file', 'long.md');
   f = await saveAll(s);
   const md = file(f, 'For the Nook/memory/console.md');
-  assert.equal(md.length, C.NOOK_READ_MAX);
+  assert.equal(md.length, C.NOOK_HEADER.length + limit);
   assert.ok(md.startsWith(C.NOOK_HEADER));
 });
 
-test('the made Console\'s limit in the Nook counts the header', () => {
-  assert.equal(C.nookConsoleLimit('Plain text'), 25000 - C.NOOK_HEADER.length);
-  assert.equal(C.nookConsoleLimit(OWN_WITH_HEADER), 25000);
+test('the Console\'s limit in the Nook does not count the header, which the Nook takes off', () => {
+  assert.equal(C.NOOK_CONSOLE_MAX, 5500);
+  for (const head of ['', C.NOOK_HEADER]) assert.deepEqual([5500, 5501].map((n) => C.nookConsoleOver(head + 'x'.repeat(n))), [false, true]);
   assert.equal(C.nookConsoleFile('Plain'), C.NOOK_HEADER + 'Plain');
   assert.equal(C.nookConsoleFile(OWN_WITH_HEADER), OWN_WITH_HEADER);
   assert.equal(C.nookConsoleFile('﻿---\r\nname: a\r\n---\r\nx'), '﻿---\r\nname: a\r\n---\r\nx');
@@ -330,10 +330,10 @@ test('safeName: the cut at 80 leaves no dot or space at the end and never splits
 
 /* ------------------------------------------------------------------ 7, 8. the version, the product name, the first line */
 
-const FIRST_LINE = '<!-- Presence Architecture Kit 2.0.2. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->';
+const FIRST_LINE = '<!-- Presence Architecture Kit 2.1.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->';
 
 test('the first comment line of the page and the guide is the decided line, and its version is VERSION', () => {
-  assert.equal(C.VERSION, '2.0.2');
+  assert.equal(C.VERSION, '2.1.0');
   for (const n of ['page.html', 'guide.html']) {
     const line = fs.readFileSync(path.join(ROOT, 'src', n), 'utf8').split('\n')[1];
     assert.equal(line, FIRST_LINE, n);
@@ -348,10 +348,10 @@ test('the first comment line of the page and the guide is the decided line, and 
 test('saved files name the Presence Architecture Kit and its version', async () => {
   const s = await exampleMoving();
   const f = await saveAll(s);
-  assert.ok(file(f, 'Read me.txt').includes('with the Presence Architecture Kit, version 2.0.2.'));
+  assert.ok(file(f, 'Read me.txt').includes('with the Presence Architecture Kit, version 2.1.0.'));
   const rec = JSON.parse(file(f, 'kit-record.json'));
   assert.equal(rec.tool, 'Presence Architecture Kit');
-  assert.equal(rec.version, '2.0.2');
+  assert.equal(rec.version, '2.1.0');
   for (const x of f.files) if (typeof x.data === 'string') assert.ok(!x.data.includes('Presence Kit page'), x.name);
 });
 
@@ -359,7 +359,7 @@ test('a folder saved by an older version (0.1.0, "Presence Kit page") still open
   const s = await exampleMoving();
   const f = await saveAll(s);
   const files = f.files.map((x) => x.name === f.folder + '/kit-record.json'
-    ? { name: x.name, data: x.data.replace('"tool": "Presence Architecture Kit"', '"tool": "Presence Kit page"').replace('"version": "2.0.2"', '"version": "0.1.0"') } : x);
+    ? { name: x.name, data: x.data.replace('"tool": "Presence Architecture Kit"', '"tool": "Presence Kit page"').replace('"version": "2.1.0"', '"version": "0.1.0"') } : x);
   const old = files.find((x) => x.name.endsWith('kit-record.json')).data;
   assert.ok(old.includes('"version": "0.1.0"') && old.includes('Presence Kit page'));
   const r = await C.readSavedFolder(await C.makeZip(files));

@@ -17,7 +17,8 @@
 
   /* ------------------------------------------------------------------ settings: each is a one-place change */
 
-  /* The three sizes, longest first. The full size's limit is the most the Nook reads of one file. */
+  /* The three sizes, longest first. The full size is held to C.NOOK_CONSOLE_MAX in the Nook
+     (see assemble). */
   var SIZES = [
     { id: 'full', file: 'Console.md', limit: 25000, label: 'The full Console' },
     { id: 'mid', file: 'Console (5000).txt', limit: 5000, label: 'The 5,000 size' },
@@ -153,7 +154,7 @@
 
   /* What the page fills in, by home. Each says only what that home's folder and steps hold. */
   var HOME_NAME = { nook: 'the Nook', openwebui: 'Open WebUI', chatapp: 'a chat app' };
-  var OLD_HOME = { chatgpt: 'ChatGPT', openwebui: 'Open WebUI' };
+  var OLD_HOME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', grok: 'Grok', openwebui: 'Open WebUI' };
   var HISTORY_NOOK = 'They are in your Chamber, in Chamber/library/, and Chamber/library/00_CATALOG.md gives every file\'s exact name.';
   var HISTORY_OPEN_WEBUI = '{STEWARD} keeps them, and each old conversation is also in this app\'s chat list.';
   var HISTORY_KEPT = '{STEWARD} keeps them.';
@@ -564,8 +565,10 @@
     var all = units(input);
     var long = tooLong({ fields: input.fields || {} }).length;
     var sizes = SIZES.map(function (s) {
-      var c = choose(all, s.id === 'full' ? null : s.limit), text = render(all, c.inc);
-      return { id: s.id, file: s.file, limit: s.limit, label: s.label, text: text, count: count(text), over: count(text) > s.limit, leaves: leavesLine(c.dropped, long), inc: c.inc };
+      // the full size keeps every line, except in the Nook, whose box is smaller: there it is shortened as the others are
+      var nook = s.id === 'full' && input.home === 'nook', limit = nook ? C.NOOK_CONSOLE_MAX : s.limit;
+      var c = choose(all, s.id === 'full' && !nook ? null : limit), text = render(all, c.inc);
+      return { id: s.id, file: s.file, limit: limit, label: s.label, text: text, count: count(text), over: count(text) > limit, leaves: leavesLine(c.dropped, long), inc: c.inc };
     });
     var blocks = [];
     // (an emptied line is listed too, marked empty, so the screen can put the page's words back; it is not printed)
@@ -644,6 +647,10 @@
     }
     var fmt = env.ctx && env.ctx.loaded && env.ctx.loaded.format;
     if (OLD_HOME[fmt]) k.oldHome = OLD_HOME[fmt];
+    if (fmt === 'pasted') { // the app the steward named, when every pasted chat came from the same one
+      var apps = env.ctx.loaded.conversations.map(function (c) { return c.app; });
+      if (apps[0] && apps.every(function (a) { return a === apps[0]; })) k.oldHome = apps[0];
+    }
     var d = env.date || new Date();
     k.moveDate = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
     var bm = birthModelOf(env.ctx);
@@ -1043,7 +1050,7 @@
             consoles[h[1]] = r.made.sizes;
             // each home's Console has its own sources file; listing only what is in that folder
             var z = r.made.sizes;
-            var where = h[1] === 'nook' ? { every: 'memory/console.md', sizes: [{ file: 'memory/console.md', size: z[0], note: SOURCES_HEADER }] }
+            var where = h[1] === 'nook' ? { every: z[0].leaves === 'Leaves out nothing.' ? 'memory/console.md' : 'the full Console', sizes: [{ file: 'memory/console.md', size: z[0], note: SOURCES_HEADER }] }
               : h[1] === 'openwebui' ? { every: 'System prompt.txt', sizes: [{ file: 'System prompt.txt', size: z[0] }] }
               : { every: 'the full Console', sizes: [z[1], z[2]].filter(function (x) { return x.count <= x.limit && !x.over; }).map(function (x) { return { file: x.file, size: x }; }) };
             sources[h[1]] = sourcesMd(r.made, Object.assign({}, r.meta, { dropped: r.meta.droppedHome }), where);

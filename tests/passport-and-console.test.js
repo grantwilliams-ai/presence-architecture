@@ -137,9 +137,12 @@ test('the short sizes drop whole sections in the brief\'s order, and name what t
   for (const f of CON.FIELDS) all[f.key] = f.key + ' ' + 'word '.repeat(30).trim();
   const m = assemble(all, { home: 'nook', homeFiles: { nook: true, tail: true, binder: true, lifeMap: true }, known: { volumes: 3, dates: 'May to July 2025' } });
   const [full, mid, short] = m.sizes;
-  assert.equal(full.leaves, 'Leaves out nothing.');
+  // the Nook's box is smaller than the full size, so there it is shortened the same way; elsewhere nothing is left out
+  assert.ok(full.count <= 5500 && full.limit === 5500 && full.leaves !== 'Leaves out nothing.');
+  const ow = assemble(all, { home: 'openwebui', homeFiles: { openWebUI: true }, known: { volumes: 3, dates: 'May to July 2025' } }).sizes[0];
+  assert.ok(ow.count > 5500 && ow.limit === 25000 && ow.leaves === 'Leaves out nothing.');
   // each drop is whole: a section is in or out, never cut
-  for (const z of [mid, short]) {
+  for (const z of [full, mid, short]) {
     const out = z.leaves.replace(/^Leaves out /, '').replace(/\.$/, '');
     const words = CON.DROPS.map((d) => d.words);
     let at = -1;

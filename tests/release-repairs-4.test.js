@@ -210,7 +210,7 @@ test('every change to what a save would write is unsaved, removals included, eac
     ['the Open WebUI chats unticked', (s) => { s.get('mi-owui').checked = false; s.get('mi-owui').events.change(); }, /: the choice of homes\./],
     ['the Tail\'s length', (s) => { s.S.movingIn.tailMessages = 7; }, /: the choice of homes\./],
     ['the volume size', (s) => { s.document.vsize = '10000'; }, /: the choice of conversations\./],
-    ['a checklist tick', (s) => { s.document.checks[0].checked = true; }, /: the ticks\./],
+    ['a checklist tick', (s) => { s.document.checks[0].checked = true; }, /: the checklist\./],
     ['a cut put back after saving', (s) => { delete s.S.cuts[keyOf(s, 'Garden')]; }, /: 1 cut\./],
     ['a Passport answer taken out', (s) => { CON.setField(s.S.console, 'tone', ''); }, /: 1 answer on the Passport\./],
     ['the passage\'s place in the Console', (s) => { CON.setInto(s.S.console, s.S.console.passages[0], 'phrases'); }, /: the Console\./],

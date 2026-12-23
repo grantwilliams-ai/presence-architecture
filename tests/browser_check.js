@@ -122,7 +122,7 @@ async function main() {
         const L = window.PresencePage.state.loaded;
         if (L) {
           L.conversations.forEach((c) => {
-            data.push(c.title, c.id); c.models.forEach((m) => data.push(m));
+            data.push(c.title, c.id); if (c.group && c.group.name) data.push(c.group.name); if (c.app) data.push(c.app); c.models.forEach((m) => data.push(m));
             Object.values(c.nodes).forEach((nd) => { if (nd.msg) nd.msg.parts.forEach((p) => { if (p.text) data.push(p.text); if (p.kind) data.push(p.kind); }); });
           });
           L.given.forEach((g) => data.push(g.name)); L.zipOthers.forEach((z) => data.push(z.name)); (L.readFiles || []).forEach((x) => data.push(x));
@@ -132,6 +132,7 @@ async function main() {
         if (gf) Object.values(gf.docs).forEach((d) => { d.replies.forEach((r) => { if (r) data.push(...r.split('\\n')); }); data.push(...d.text.split('\\n')); document.querySelectorAll('#gf-docs textarea').forEach((t) => data.push(...t.value.split('\\n'))); });
         const con = window.PresencePage.state.console;
         if (con) { Object.values(con.fields || {}).forEach((f) => data.push(...f.text.split('\\n'))); Object.values(con.edits).forEach((e) => data.push(...e.split('\\n'))); if (con.own) data.push(...con.own.text.split('\\n')); (con.docs || []).forEach((d) => data.push(d.name)); }
+        data.push(...document.getElementById('paste-text').value.split('\\n').filter((x) => x.trim())); // the chat pasted by hand
         data.push(...document.getElementById('ta-ci').value.split('\\n'));
         document.querySelectorAll('#con-form textarea').forEach((t) => data.push(...t.value.split('\\n')));
         data.push(document.getElementById('being-name').value, document.getElementById('steward-name').value, window.PresencePage.state.loadedName || '');
@@ -218,7 +219,7 @@ async function main() {
       const card = q('#step-save .card');
       return {
         theme: document.documentElement.getAttribute('data-theme'), label: q('#theme-switch').textContent, bg: cs(document.body).backgroundColor,
-        text: { 'body text': ratio(cs(document.body).color, cs(document.body).backgroundColor), 'card text': ratio(cs(q('.steps-line')).color, bgOf(card)),
+        text: { 'body text': ratio(cs(document.body).color, cs(document.body).backgroundColor), 'card text': ratio(cs(q('.lede')).color, bgOf(card)),
           'muted text on a card': ratio(cs(q('.intro .lede')).color, bgOf(card)), 'muted text in the header': ratio(cs(q('.about-line')).color, bgOf(q('.about-line'))),
           'gold link on a card': ratio(v('--gold'), bgOf(card)), 'gold button text': ratio(cs(q('label[for=pick-export]')).color, cs(q('label[for=pick-export]')).backgroundColor),
           'outlined button text': ratio(cs(q('#try-example')).color, bgOf(q('#try-example'))), 'the switch text': ratio(cs(q('#theme-switch')).color, bgOf(q('#theme-switch'))),
@@ -231,11 +232,11 @@ async function main() {
     const looks = [];
     const l0 = JSON.parse(await ev('JSON.stringify(' + LOOK + ')'));
     looks.push(l0);
-    check('before any choice, the page follows the system: ' + SCHEME, l0.theme === null && (SCHEME === 'dark' ? l0.bg === 'rgb(12, 20, 21)' && l0.label === 'Light' : l0.bg === 'rgb(244, 241, 233)' && l0.label === 'Dark'), JSON.stringify([l0.theme, l0.bg, l0.label]));
+    check('before any choice, the page is dark, with the system set to ' + SCHEME, l0.theme === 'dark' && l0.bg === 'rgb(12, 20, 21)' && l0.label === 'Light', JSON.stringify([l0.theme, l0.bg, l0.label]));
     await ev('document.getElementById("theme-switch").click()');
     const l1 = JSON.parse(await ev('JSON.stringify(' + LOOK + ')'));
     looks.push(l1);
-    const other = SCHEME === 'dark' ? 'light' : 'dark';
+    const other = 'light';
     check('the switch changes the look and its own word, and the choice is kept in storage', l1.theme === other && l1.label === (other === 'dark' ? 'Light' : 'Dark') && l1.bg !== l0.bg && await ev('localStorage.getItem("presence-kit-theme")') === other &&
       await ev('document.getElementById("theme-switch").getAttribute("aria-label")') === 'Switch to the ' + (other === 'dark' ? 'light' : 'dark') + ' look', JSON.stringify([l1.theme, l1.label, l1.bg]));
     await send('browsingContext.navigate', { context: ctx, url: PAGE, wait: 'complete' });
@@ -247,7 +248,34 @@ async function main() {
     }
     await ev('localStorage.removeItem("presence-kit-theme")');
     await send('browsingContext.navigate', { context: ctx, url: PAGE, wait: 'complete' });
-    check('with the choice taken away, the system setting is followed again', await ev('document.documentElement.getAttribute("data-theme") === null && document.getElementById("theme-switch").textContent') === (SCHEME === 'dark' ? 'Light' : 'Dark'));
+    check('with the choice taken away, the page is dark again', await ev('document.documentElement.getAttribute("data-theme") === "dark" && document.getElementById("theme-switch").textContent') === 'Light');
+    // Start over: with work in no saved folder it asks; Keep what I have changes nothing; Start over gives an empty page
+    {
+      const BAR = `JSON.stringify({ bar: !!document.getElementById('open-bar').offsetParent, text: document.getElementById('open-text').textContent, ask: document.getElementById('ask-replace').open, loaded: !!window.PresencePage.state.loaded, report: !!document.getElementById('report').offsetParent,
+        fields: ['being-name', 'steward-name', 'ta-ci', 'ta-mem'].map((i) => document.getElementById(i).value).join(''), ticks: document.querySelectorAll('.checklist input:checked, #include-hidden:checked').length, size: document.querySelector('input[name=vsize]:checked').value, step: document.querySelector('.step[aria-current=step]').id })`;
+      const until = async (expr) => { for (let i = 0; i < 100; i++) { if (await ev(expr).catch(() => false)) return true; await sleep(100); } return false; };
+      const s0 = JSON.parse(await ev(BAR));
+      await setFiles('#pick-export', [path.join(ROOT, 'practice', 'practice-made-up-claude-export.zip')]);
+      await until('!!(window.PresencePage && window.PresencePage.state.loaded)');
+      await ev(`(() => { const set = (i, v) => { const e = document.getElementById(i); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }; set('being-name', 'Wren'); set('steward-name', 'Sam'); set('ta-ci', 'made up'); document.getElementById('include-hidden').checked = true; document.querySelector('input[name=vsize][value="10000"]').checked = true; document.getElementById('go-moving').click(); })()`);
+      await sleep(300);
+      const s1 = JSON.parse(await ev(BAR));
+      await shot('open-bar', ctx, 'viewport');
+      await ev('document.getElementById("start-over").click()');
+      const s2 = JSON.parse(await ev(BAR));
+      await shot('start-over-asks', ctx, 'viewport');
+      await ev('document.getElementById("ask-keep").click()');
+      const s3 = JSON.parse(await ev(BAR));
+      await ev('document.getElementById("start-over").click()');
+      await ev('setTimeout(() => document.getElementById("ask-open").click(), 50)');
+      const fresh = await until('!!(window.PresencePage && !window.PresencePage.state.loaded)');
+      const s4 = JSON.parse(await ev(BAR));
+      check('Start over: the bar is on every step once a file is open, and away before', !s0.bar && s1.bar && s1.text === 'Open now: practice-made-up-claude-export.zip' && s1.step === 'go-moving', JSON.stringify([s0, s1]));
+      check('Start over: it asks when work is in no saved folder, and Keep what I have changes nothing', s2.ask && !s3.ask && s3.loaded && s3.fields === 'WrenSammade up', JSON.stringify([s2, s3]));
+      check('Start over: then the page is empty, on Your chats, with no field left filled in', fresh && !s4.bar && !s4.report && s4.fields === '' && s4.ticks === 0 && s4.size === '30000' && s4.step === 'go-save', JSON.stringify(s4));
+    }
+    // the rest of the run is in the look it was asked for
+    if (SCHEME === 'light') { await ev('localStorage.setItem("presence-kit-theme", "light")'); await send('browsingContext.navigate', { context: ctx, url: PAGE, wait: 'complete' }); }
     // the numbered path is Save, The Library, The Console, Moving in; Going further has no number (below)
     const PATH = `JSON.stringify(['save', 'library', 'console', 'moving'].map((k) => { const b = document.getElementById('go-' + k), n = b.querySelector('.num'), t = b.querySelector('.tick');
       return { k, state: b.getAttribute('data-state'), current: b.getAttribute('aria-current') === 'step', ring: getComputedStyle(n).borderTopStyle, tick: getComputedStyle(t).display !== 'none', numShown: getComputedStyle(n.querySelector('.n')).width !== '1px', fill: getComputedStyle(n).backgroundColor, weight: getComputedStyle(b).fontWeight }; }))`;
@@ -257,21 +285,21 @@ async function main() {
     const gfStep = JSON.parse(await ev(`JSON.stringify((() => { const b = document.getElementById('go-further'); return { state: b.getAttribute('data-state'), num: !!b.querySelector('.num'), tick: getComputedStyle(b.querySelector('.opt-tick')).display, prev: b.previousElementSibling && b.previousElementSibling.id }; })())`));
     check('Going further: no number, after Moving in, still to come, its tick hidden', gfStep.state === 'todo' && !gfStep.num && gfStep.tick === 'none' && gfStep.prev === 'go-moving', JSON.stringify(gfStep));
     const first = JSON.parse(await ev(`JSON.stringify({ fields: [...document.querySelectorAll('#step-save textarea, #step-save input:not([type=file]), #step-save select')].filter((e) => !e.closest('[hidden]')).length, controls: [...document.querySelectorAll('#step-save button, #step-save label.button')].filter((e) => e.offsetParent).map((e) => e.textContent.trim()), other: !!document.querySelector('#step-save #ck-ci') })`));
-    check('the first screen: the heading lines, the four controls and nothing to fill in', first.fields === 0 && !first.other && JSON.stringify(first.controls) === JSON.stringify(['Choose my chat file', 'Try an example', 'How to get my chat file', 'Open a ZIP this page saved']), JSON.stringify(first));
+    check('the first screen: the heading lines, the five controls and nothing to fill in', first.fields === 0 && !first.other && JSON.stringify(first.controls) === JSON.stringify(['Choose my chat file', 'Try an example', 'Paste a chat', 'How to get my chat file', 'Open a ZIP this page saved']), JSON.stringify(first));
     // three groups in place of the extras label
     const extras = await ev('[...document.querySelectorAll(".steps .step-group")].map((g) => (g.querySelector(".group-label") ? g.querySelector(".group-label").textContent + " " : "") + [...g.querySelectorAll(".step")].map((b) => b.id).join(" ")).join(" | ")');
     check('the step row in three groups', extras === 'The Library: go-save go-library | To keep talking with your AI: go-console go-moving go-further | go-other', extras);
 
-    // the first screen: four controls, reached by keyboard in order
+    // the first screen: five controls, reached by keyboard in order
     await send('input.performActions', { context: ctx, actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }] }] });
     const tabs = [];
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 12; i++) {
       tabs.push(await ev('(() => { const a = document.activeElement; return a.id + ":" + (a.labels && a.labels[0] ? a.labels[0].textContent.trim() : a.textContent.trim()); })()'));
       await send('input.performActions', { context: ctx, actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }] }] });
     }
     // the Light switch comes first, in the header's top line
-    const wantTabs = ['theme-switch:' + (SCHEME === 'dark' ? 'Light' : 'Dark'), 'go-save:1 Your chats', 'go-library:2 The Library', 'go-console:3 The Console', 'go-moving:4 Moving in', 'go-further:Going further (optional)', 'go-other:Other things to save', 'pick-export:Choose my chat file', 'try-example:Try an example', 'open-guide:How to get my chat file', 'pick-saved:Open a ZIP this page saved'];
-    check('the first screen: four controls, reached by keyboard in order', JSON.stringify(tabs) === JSON.stringify(wantTabs), tabs.join(' | '));
+    const wantTabs = ['theme-switch:' + (SCHEME === 'dark' ? 'Light' : 'Dark'), 'go-save:1 Your chats', 'go-library:2 The Library', 'go-console:3 The Console', 'go-moving:4 Moving in', 'go-further:Going further (optional)', 'go-other:Other things to save', 'pick-export:Choose my chat file', 'try-example:Try an example', 'paste-chat:Paste a chat', 'open-guide:How to get my chat file', 'pick-saved:Open a ZIP this page saved'];
+    check('the first screen: five controls, reached by keyboard in order', JSON.stringify(tabs) === JSON.stringify(wantTabs), tabs.join(' | '));
     await collect('first screen');
 
     // ---------------------------------------------------------------- the step path on a small screen
@@ -375,7 +403,7 @@ async function main() {
     await setFiles('#pick-export', [bad]);
     await waitFor('!document.getElementById("alert").hidden');
     const alertText = await ev('document.getElementById("alert-text").textContent');
-    check('an unknown file gives the plain message, by name', alertText === 'bad.json could not be read. This file could not be read as a ChatGPT or Open WebUI export.', alertText);
+    check('an unknown file gives the plain message, by name', alertText === 'bad.json could not be read. This file could not be read as a ChatGPT, Claude, Gemini, Grok or Open WebUI export.', alertText);
     await ev('document.getElementById("alert-close").click()');
     check('the alert has Close', await ev('document.getElementById("alert").hidden'));
     await setFiles('#pick-export', [path.join(OUT, 'bad.json')]);
@@ -434,10 +462,10 @@ async function main() {
     check('search narrows the list', found > 0 && found < 286, found + ' found for "letter"');
     await ev('document.getElementById("select-all").click()');
     const countText = await ev('document.getElementById("chosen-count").textContent');
-    check('Select all acts on the conversations found', new RegExp('^' + found + ' shown of 286\\. ' + found + ' chosen\\.$').test(countText.replace(/,/g, '')), countText);
+    check('Select all acts on the conversations found', new RegExp('^' + found + ' shown of 286\\. ' + found + ' selected\\.$').test(countText.replace(/,/g, '')), countText);
     await ev('document.getElementById("select-none").click(); var s = document.getElementById("search"); s.value = ""; s.dispatchEvent(new Event("input"));');
     await sleep(500);
-    check('nothing is chosen after a real file is read', /^286 shown of 286\. 0 chosen\.$/.test(await ev('document.getElementById("chosen-count").textContent')));
+    check('nothing is chosen after a real file is read', /^286 shown of 286\. 0 selected\.$/.test(await ev('document.getElementById("chosen-count").textContent')));
     await ev('document.getElementById("select-all").click()');
     await sleep(300);
     const summ = await ev('document.getElementById("save-summary").innerText');
@@ -480,12 +508,12 @@ async function main() {
     await sleep(200);
     if (!(await ev('document.getElementById("more-filters").open'))) await ev('document.querySelector("#more-filters summary").click()');
     const fOrder = [];
-    // (Firefox gives a date box one tab stop per part of the date, so the walk stops at From)
+    // (Firefox gives a date box one tab stop per part of the date, so the walk stops before From)
     for (let i = 0; i < 2; i++) {
       await send('input.performActions', { context: ctx, actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }] }] });
       fOrder.push(await ev('document.activeElement.id'));
     }
-    check('More filters is reached by keyboard after Sort, and its filters follow', onSummary === 'SUMMARY:More filters' && JSON.stringify(fOrder) === JSON.stringify(['f-model', 'f-from']), onSummary + ' | ' + fOrder.join(' | '));
+    check('More filters is reached by keyboard after Sort, and its filters follow', onSummary === 'SUMMARY:More filters' && JSON.stringify(fOrder) === JSON.stringify(['f-model', 'f-ticked']), onSummary + ' | ' + fOrder.join(' | '));
     check('no group filter for an export with no custom GPTs or projects', await ev('document.getElementById("f-group-field").hidden'));
     await collect('more filters open');
     await shot('03b-library-filters-open', ctx, 'viewport');
@@ -496,7 +524,7 @@ async function main() {
     await ev(`var m = document.getElementById("f-model"); m.value = ${JSON.stringify(firstModel[0])}; m.dispatchEvent(new Event("change"));`);
     await sleep(200);
     const fState = JSON.parse(await ev('JSON.stringify({n: document.querySelectorAll("#conv-list li").length, count: document.getElementById("chosen-count").textContent, line: document.getElementById("filters-on").innerText})'));
-    check('the model filter shows the conversations its count says; the count line says both numbers', opt[0][1] === 'Any model' && fState.n === want && fState.count === want + ' shown of 286. 286 chosen.', JSON.stringify(fState) + ' ' + firstModel[1]);
+    check('the model filter shows the conversations its count says; the count line says both numbers', opt[0][1] === 'Any model' && fState.n === want && fState.count === want + ' shown of 286. 286 selected.', JSON.stringify(fState) + ' ' + firstModel[1]);
     await ev('document.getElementById("f-from").value = "2025"; document.getElementById("f-from").dispatchEvent(new Event("change")); document.querySelector("#more-filters summary").click();');
     await sleep(200);
     const fLine = JSON.parse(await ev('JSON.stringify({open: document.getElementById("more-filters").open, shown: !document.getElementById("filters-on").hidden, text: document.getElementById("filters-on-text").textContent})'));
@@ -506,7 +534,7 @@ async function main() {
     await ev('document.getElementById("clear-filters").click()');
     await sleep(200);
     const fClear = JSON.parse(await ev('JSON.stringify({n: document.querySelectorAll("#conv-list li").length, line: document.getElementById("filters-on").hidden, focus: document.activeElement.tagName, count: document.getElementById("chosen-count").textContent})'));
-    check('Clear filters restores the whole list and leaves the ticks', fClear.n === 286 && fClear.line && fClear.focus === 'SUMMARY' && fClear.count === '286 shown of 286. 286 chosen.', JSON.stringify(fClear));
+    check('Clear filters restores the whole list and leaves the ticks', fClear.n === 286 && fClear.line && fClear.focus === 'SUMMARY' && fClear.count === '286 shown of 286. 286 selected.', JSON.stringify(fClear));
 
     const tl = Date.now();
     await ev('document.getElementById("make-library").click()');
@@ -610,7 +638,7 @@ async function main() {
     // Moving in: shown after The Library, usable once a Library is made
     await ev('document.getElementById("go-moving").click()');
     await sleep(200);
-    check('Moving in makes the Library itself when conversations are chosen, and says when none are', await ev('window.PresencePage.libOptions().chosen.length ? document.getElementById("moving-none").hidden && !document.getElementById("moving-body").hidden : !document.getElementById("moving-none").hidden && document.getElementById("moving-none-line").textContent === "No conversations are chosen yet."'));
+    check('Moving in makes the Library itself when conversations are selected, and says when none are', await ev('window.PresencePage.libOptions().chosen.length ? document.getElementById("moving-none").hidden && !document.getElementById("moving-body").hidden : !document.getElementById("moving-none").hidden && document.getElementById("moving-none-line").textContent === "No conversations are selected yet."'));
     await ev('document.getElementById("back-to-library").click(); document.getElementById("make-library").click()');
     await waitFor('/The Library is made/.test(document.getElementById("library-status").textContent)');
     await ev('document.getElementById("go-moving").click()');
@@ -623,7 +651,7 @@ async function main() {
     await ev('["mi-home-nook", "mi-home-owui", "mi-home-chat"].forEach((id) => document.getElementById(id).click()); var n = document.getElementById("mi-tail-n"); n.value = "12"; n.dispatchEvent(new Event("change"));');
     await sleep(300);
     const mv = JSON.parse(await ev('JSON.stringify({cards: [...document.querySelectorAll("#moving-body h3")].map((h) => h.textContent).join("|"), ticks: ["mi-nook", "mi-tail", "mi-owui"].map((id) => document.getElementById(id).checked), tail: document.getElementById("mi-tail-count").textContent, owui: document.getElementById("mi-owui-count").textContent, nook: document.getElementById("mi-nook-count").textContent, nc: document.getElementById("mi-nook-console").textContent, sum: document.getElementById("save-summary-moving").innerText, home: window.PresencePage.state.console.home})'));
-    check('ticking the three homes shows a card for each, its things ticked by default, with true counts', mv.cards === 'For ChatGPT or another chat app|For the Nook|For Open WebUI|Save the folder|Your folder is saved' && mv.ticks.every(Boolean) &&
+    check('ticking the three homes shows a card for each, its things ticked by default, with true counts', mv.cards === 'For ChatGPT or another chat app|For the Nook|For Open WebUI|Save the folder|Your folder is downloading' && mv.ticks.every(Boolean) &&
       /^Chamber\/Tail\.md: 12 messages, from \d+ conversations?, /.test(mv.tail) && /^conversations-for-open-webui\.json: \d+ chats, \d+ messages/.test(mv.owui) && /^Chamber\/library\/: \d+ volumes?, \d+ files in all\. The same volumes as Library\/\.$/.test(mv.nook) &&
       mv.nc === 'No Console yet. The folder is made without it, and its steps say so.' && /Moving in: For the Nook\/, For Open WebUI\/ and For a chat app\/, each with its steps\./.test(mv.sum) && mv.home === 'chatapp', JSON.stringify(mv));
     await collect('moving in');
@@ -708,7 +736,7 @@ async function main() {
     await shot('08-example-report');
     await ev('document.getElementById("to-library").click()');
     await sleep(200);
-    check('the example conversation is chosen', /^1 shown of 1\. 1 chosen\.$/.test(await ev('document.getElementById("chosen-count").textContent')));
+    check('the example conversation is chosen', /^1 shown of 1\. 1 selected\.$/.test(await ev('document.getElementById("chosen-count").textContent')));
     await ev('document.querySelector("#conv-list li button").click()');
     await sleep(200);
     check('the reader says it is the example', await ev('!document.getElementById("reader-example").hidden && document.getElementById("reader-example").textContent.includes("made-up example")'));
@@ -1098,7 +1126,7 @@ async function main() {
     await sleep(300);
     // the example starts with the home chosen on The Console ticked (a chat app); the Nook is then ticked by hand
     const exM0 = JSON.parse(await ev('JSON.stringify({ homes: ["mi-home-nook", "mi-home-owui", "mi-home-chat"].map((id) => document.getElementById(id).checked), line: document.getElementById("mi-example-line").textContent })'));
-    check('the example\'s Moving in starts with the Console\'s home ticked, and says so', exM0.homes.join() === 'false,false,true' && exM0.line === 'In the example, the home chosen in The Console is ticked, and its Console is made.', JSON.stringify(exM0));
+    check('the example\'s Moving in starts with the Console\'s home ticked, and says so', exM0.homes.join() === 'false,false,true' && exM0.line === 'In the example, the home chosen in The Console is selected, and its Console is made.', JSON.stringify(exM0));
     await ev('document.getElementById("mi-home-nook").click()');
     await sleep(300);
     const exM = JSON.parse(await ev('JSON.stringify({ homes: ["mi-home-nook", "mi-home-owui", "mi-home-chat"].map((id) => document.getElementById(id).checked), cards: ["mi-card-nook", "mi-card-owui", "mi-card-chat"].map((id) => !document.getElementById(id).hidden), nc: document.getElementById("mi-nook-console").textContent, cc: document.getElementById("mi-chat-console").textContent, gf: document.getElementById("mi-nook-further").hidden, legend: document.getElementById("mi-homes-legend").textContent })'));
@@ -1221,7 +1249,7 @@ async function main() {
     await ev('if (!document.getElementById("mi-home-nook").checked) document.getElementById("mi-home-nook").click()');
     await sleep(300);
     const m18 = JSON.parse(await ev('JSON.stringify({ ex: !document.getElementById("mi-example-line").hidden && document.getElementById("mi-example-line").textContent, nook: document.getElementById("mi-nook-says").textContent, chat: document.getElementById("mi-chat-says").textContent, tail: document.getElementById("mi-tail-label").textContent })'));
-    check('Moving in says the example ticked two homes, the Console is the one you already have, and the Tail line agrees with its box', m18.ex === 'In the example, the home chosen in The Console is ticked, and its Console is made.' && m18.nook === 'The Console you already have.' && /^The Console you already have\. It is longer than 1,500 characters/.test(m18.chat) && /^All \d+ messages: there are fewer than 40\.$/.test(m18.tail), JSON.stringify(m18));
+    check('Moving in says the example ticked two homes, the Console is the one you already have, and the Tail line agrees with its box', m18.ex === 'In the example, the home chosen in The Console is selected, and its Console is made.' && m18.nook === 'The Console you already have.' && /^The Console you already have\. It is longer than 1,500 characters/.test(m18.chat) && /^All \d+ messages: there are fewer than 40\.$/.test(m18.tail), JSON.stringify(m18));
     await collect('moving in, the Console written elsewhere');
     seen = new Set(fs.readdirSync(downloads));
     await ev('document.getElementById("save-folder-moving").click()');
@@ -1376,6 +1404,27 @@ async function main() {
     await sleep(200);
     await shot('r16-chatgpt-block', ctx, 'viewport');
     await collect('the Console');
+
+    // a chat pasted by hand, and a stretch of the list ticked, in the real page
+    await send('browsingContext.navigate', { context: ctx, url: PAGE, wait: 'complete' });
+    await ev('document.getElementById("paste-chat").focus(); document.getElementById("paste-chat").click(); document.getElementById("paste-text").value = ' + JSON.stringify(fs.readFileSync(path.join(PRACTICE, 'practice-made-up-kimi-page.txt'), 'utf8')));
+    await shot('paste-text', ctx, 'viewport');
+    await collect('Paste a chat, the text');
+    const pb = 'const b = (t, n) => [...document.querySelectorAll("#paste-messages button")].filter((x) => x.textContent === t)[n || 0];';
+    await ev('(() => { ' + pb + ' document.getElementById("paste-find").click(); b("Split").click(); })()');
+    await shot('paste-who', ctx, 'viewport');
+    await collect('Paste a chat, who spoke');
+    await ev('(() => { ' + pb + ' b("New message", 2).click(); document.getElementById("paste-app").value = "Kimi"; document.getElementById("paste-add").click(); })()');
+    const pasted = (await waitFor('window.PresencePage.state.loaded && !document.getElementById("paste-box").open')) ? JSON.parse(await ev('JSON.stringify({ said: document.getElementById("report-short").textContent, roles: Object.values(PresencePage.state.loaded.conversations[0].nodes).map((n) => n.msg.role[0]).join(""), focus: document.activeElement.id })')) : {};
+    check('a pasted chat is put right and added; focus goes back to the button', /^A pasted chat\./.test(pasted.said || '') && pasted.roles === 'uaua' && pasted.focus === 'paste-chat', JSON.stringify(pasted));
+    await setFiles('#pick-more', ['older', 'newer'].map((n) => path.join(PRACTICE, 'practice-made-up-gemini-takeout-' + n + '.zip')));
+    const joined = await waitFor('window.PresencePage.state.loaded.conversations.length === 7');
+    await ev('document.getElementById("to-library").click(); document.getElementById("pick-stretch").click(); document.querySelectorAll("#conv-list .row-acts button")[0].click()');
+    await shot('stretch', ctx, 'viewport');
+    await collect('Select a range');
+    await ev('[...document.querySelectorAll("#conv-list .row-acts button")].filter((x) => x.textContent === "To here")[2].click()');
+    const st = JSON.parse(await ev('JSON.stringify({ n: Object.keys(PresencePage.state.chosen).length, bar: document.getElementById("stretch-bar").textContent, focus: document.activeElement.textContent })'));
+    check('files added to it, and a stretch ticked: four and the pasted chat, with Undo in reach', joined && st.n === 5 && /^Selected 4 conversations/.test(st.bar) && st.focus === 'Undo', JSON.stringify(st));
 
     // a keyboard-only run of the plain path, first screen to done (headless Firefox over BiDi does not turn Enter or
     // Space into a click, so each control is reached by real Tab keys and then activated on the focused element)

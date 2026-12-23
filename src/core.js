@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.0.2';
+  var VERSION = '2.1.0';
   var LARGE_EXPORT_BYTES = 300 * 1024 * 1024;
   // the format of kit-record.json, apart from the tool's version: a later tool can tell records apart
   var RECORD_FORMAT = 1;
@@ -18,7 +18,14 @@
     e.plain = true;
     return e;
   }
-  var MSG_UNKNOWN = 'This file could not be read as a ChatGPT or Open WebUI export';
+  var MSG_UNKNOWN = 'This file could not be read as a ChatGPT, Claude, Gemini, Grok or Open WebUI export';
+  var MSG_CLAUDE_LINKS = 'This is Claude\'s list of download links, not your chats. Open this file in your web browser, find the entry named "conversations", and click its link. Then choose the ZIP it downloads here';
+  var MSG_CLAUDE_PART = 'This is one of the ZIP files Claude sends, but not the one with your chats. Choose the one whose name starts with "conversations"';
+  var MSG_GEMINI_DATES = 'This is a Gemini activity file, but its dates could not be read. This page reads the ones Google writes in English';
+  var MSG_GEMINI_JSON = 'This Gemini download is in the JSON format, which this page does not read. In Google Takeout, choose HTML as the format of My Activity';
+  var MSG_GEMINI_NONE = 'This Google download holds no Gemini chats. In Google Takeout, choose My Activity, and in it Gemini Apps';
+  // said beside a prompt, outside both voices
+  var NO_REPLY = 'No reply found in the files given';
   var MSG_EMPTY_EXPORT = 'This export holds no conversations';
   var MSG_DAMAGED_TEXT = 'This file is damaged: some of its letters could not be read';
   var MSG_TOO_LARGE = 'This file is too large for this browser to read';
@@ -354,17 +361,33 @@
 
   var ROOT_FORK = '\u0000root';
 
-  /* What one record is: a ChatGPT conversation, an Open WebUI chat, or neither. */
+  /* What one record is: a ChatGPT conversation, an Open WebUI chat, a Claude conversation, a Grok one, or none. */
   function recordShape(r) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+    if (r.format === PASTED && Array.isArray(r.messages)) return 'pasted';
     if (r.mapping && typeof r.mapping === 'object') return 'chatgpt';
     if (r.chat && typeof r.chat === 'object' && (r.chat.history || r.chat.messages)) return 'openwebui';
     if (r.history && typeof r.history === 'object' && r.history.messages) return 'openwebui';
+    if (Array.isArray(r.chat_messages)) return 'claude';
+    if (r.conversation && typeof r.conversation === 'object' && Array.isArray(r.responses)) return 'grok';
     return null;
   }
 
+  /* The list of records in one file: the file itself, or the list inside it (Grok's file holds one beside its projects). */
+  function recordsIn(data) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object' && !recordShape(data) && Array.isArray(data.conversations)) return data.conversations;
+    return [data];
+  }
+
+  /* Since late 2026 Claude sends a small list of links first, and one ZIP for each kind of data. */
+  function isClaudeLinks(d) { return !!d && typeof d === 'object' && Array.isArray(d.data_files) && d.data_files.some(function (x) { return x && x.export_url; }); }
+  function isClaudePart(name) { return /^(light_metadata|projects|reflections|frames)-\d+.*\.zip$/i.test(name); }
+
+  function recordId(r) { return String(r.conversation_id || r.id || r.uuid || (r.conversation && r.conversation.id) || ''); }
+
   function detectFormat(data) {
-    var list = Array.isArray(data) ? data : [data];
+    var list = recordsIn(data);
     var kinds = {};
     for (var i = 0; i < list.length; i++) { var s = recordShape(list[i]); if (s) kinds[s] = true; }
     var k = Object.keys(kinds);
@@ -712,6 +735,475 @@
     return out;
   }
 
+  /* ---- Claude and Grok. One message there can hold thinking, tool use and files beside its words. The words stay one
+     message under the export's own id; the rest goes into nodes of its own just above it, each naming the message it
+     is part of (partOf), so the switch for hidden messages works as it does for ChatGPT. */
+
+  function plainMessage(id, role, kind, time, parts, more) {
+    return Object.assign({ id: id, role: role, name: null, time: time, parts: parts, text: joinedText(parts), extras: {}, kind: kind, contentType: null, nonText: {}, model: null, recipient: null }, more || {});
+  }
+
+  /* Puts one message into the conversation, with what goes above it. */
+  function addWithAbove(conv, id, parent, above, msg) {
+    var up = parent;
+    above.forEach(function (m, i) {
+      var nid = id + '~' + (i + 1);
+      m.id = nid; m.partOf = id;
+      conv.nodes[nid] = { id: nid, parent: up, children: [], msg: m };
+      up = nid;
+    });
+    conv.nodes[id] = { id: id, parent: up, children: [], msg: msg };
+    for (var k in msg.nonText) addCount(conv.nonText, k, msg.nonText[k]);
+  }
+
+  /* Links the messages, and takes the ending the export names; with none named, the only ending there is. With more
+     than one, finishConversation takes the latest and the report says so. */
+  function endConversation(conv, leaf) {
+    var ids = Object.keys(conv.nodes);
+    linkChildren(conv, ids, []);
+    if (leaf && conv.nodes[leaf]) conv.current = leaf;
+    else {
+      var ends = ids.filter(function (k) { return !conv.nodes[k].children.length; });
+      if (ends.length === 1) conv.current = ends[0];
+    }
+    return finishConversation(conv);
+  }
+
+  function blank(s) { return typeof s !== 'string' || /^\s*$/.test(s); }
+  function isPicture(name) { return /\.(png|jpe?g|gif|webp|heic|bmp)$/i.test(String(name || '')); }
+
+  /* What Claude gave a tool: each named piece of it, its words exactly. */
+  function toolInputParts(input) {
+    if (!input || typeof input !== 'object') return typeof input === 'string' && input !== '' ? [textPart(input)] : [];
+    return Object.keys(input).map(function (k) { return textPart(typeof input[k] === 'string' ? input[k] : JSON.stringify(input[k]), k); });
+  }
+
+  function toolResultParts(content) {
+    if (typeof content === 'string') return content === '' ? [] : [textPart(content)];
+    return (Array.isArray(content) ? content : []).filter(Boolean).map(function (x) {
+      return typeof x === 'string' ? textPart(x) : typeof x.text === 'string' ? textPart(x.text, x.type && x.type !== 'text' ? String(x.type) : null)
+        : { type: 'media', kind: x.type === 'image' ? 'picture' : String(x.type || 'other part') };
+    });
+  }
+
+  function parseClaudeOne(c, i, seen) {
+    var id = c.uuid || ('conversation-' + (i + 1));
+    var conv = { key: uniqueKey(seen, id), id: String(id), format: 'claude', title: blank(c.name) ? '(no title)' : c.name,
+      created: num(c.created_at), updated: num(c.updated_at), defaultModel: null, nodes: {}, current: null, nonText: {}, group: null };
+    var prev = null;
+    c.chat_messages.forEach(function (m, j) {
+      if (!m || typeof m !== 'object') return;
+      var mid = String(m.uuid || ('m' + j));
+      if (conv.nodes[mid]) mid += '#' + j;
+      var user = m.sender === 'human', time = num(m.created_at), role = user ? 'user' : m.sender === 'assistant' ? 'assistant' : String(m.sender || 'unknown');
+      var parts = [], above = [], counts = {}, extras = {};
+      function file(name) { var k = isPicture(name) ? 'picture' : 'attached file'; addCount(extras, k); addCount(counts, k); }
+      var names = {};
+      (Array.isArray(m.attachments) ? m.attachments : []).forEach(function (a) {
+        if (!a) return;
+        // a long text pasted into the box arrives as an attachment with no name: it is the person's own message
+        if (blank(a.file_name)) { if (!blank(a.extracted_content)) parts.push(textPart(a.extracted_content, 'pasted text')); return; }
+        names[a.file_name] = true;
+        file(a.file_name);
+        if (!blank(a.extracted_content)) above.push(plainMessage(null, role, 'hidden', time, [textPart(a.extracted_content, 'attached file ' + a.file_name)]));
+      });
+      (Array.isArray(m.files) ? m.files : []).forEach(function (f) { if (f && !names[f.file_name]) file(f.file_name); });
+      var blocks = Array.isArray(m.content) ? m.content : [];
+      blocks.forEach(function (b) {
+        if (!b || typeof b !== 'object') return;
+        if (b.type === 'thinking') {
+          // newer exports often hold only the short summaries of a thought
+          var th = !blank(b.thinking) ? [textPart(b.thinking)] : (Array.isArray(b.summaries) ? b.summaries : []).filter(function (x) { return x && !blank(x.summary); }).map(function (x) { return textPart(x.summary, 'thought summary'); });
+          if (th.length) above.push(plainMessage(null, role, 'thinking', time, th));
+        }
+        // what the app itself adds to a person's message (the date, its tools): never the person's words
+        else if (b.type === 'injected_prompt_block') { if (!blank(b.prompt)) above.push(plainMessage(null, 'system', 'hidden', time, [textPart(b.prompt)])); }
+        else if (b.type === 'document') { if (!(Array.isArray(m.files) ? m.files : []).some(function (x) { return x && x.file_uuid === b.file_uuid; })) file(b.title); }
+        else if (b.type === 'tool_use') above.push(plainMessage(null, role, 'tool', time, toolInputParts(b.input), { recipient: b.name || null }));
+        else if (b.type === 'tool_result') above.push(plainMessage(null, 'tool', 'tool', time, toolResultParts(b.content), { name: b.name || null }));
+        else if (typeof b.text === 'string') { if (!blank(b.text)) parts.push(textPart(b.text, b.type && b.type !== 'text' ? String(b.type).replace(/_/g, ' ') : null)); }
+        else if (b.type === 'image') { parts.push({ type: 'media', kind: 'picture' }); addCount(counts, 'picture'); }
+        else if (b.type !== 'token_budget') { var kind = String(b.type || 'other part').replace(/_/g, ' '); parts.push({ type: 'media', kind: kind }); addCount(counts, kind); }
+      });
+      // the short text beside the blocks holds filler where the app could not show a block: read only with no blocks
+      if (!blocks.length && !blank(m.text)) parts.push(textPart(m.text));
+      // an older export with no parent links is read in its own order
+      var parent = m.parent_message_uuid === undefined ? prev : m.parent_message_uuid;
+      addWithAbove(conv, mid, parent || null, above, plainMessage(mid, role, role === 'user' || role === 'assistant' ? 'speech' : 'hidden', time, parts, { extras: extras, nonText: counts }));
+      prev = mid;
+    });
+    return endConversation(conv, null);
+  }
+
+  /* Grok writes a time as {"$date": {"$numberLong": "..."}}, in milliseconds. */
+  function grokTime(t) {
+    if (t && typeof t === 'object') t = t.$date;
+    if (t && typeof t === 'object') t = t.$numberLong;
+    return num(t);
+  }
+
+  function parseGrokOne(c, i, seen, projects) {
+    var head = c.conversation, id = head.id || ('conversation-' + (i + 1));
+    var conv = { key: uniqueKey(seen, id), id: String(id), format: 'grok', title: blank(head.title) ? '(no title)' : head.title,
+      created: grokTime(head.create_time), updated: grokTime(head.modify_time), defaultModel: null, nodes: {}, current: null, nonText: {},
+      group: typeof head.workspace_id === 'string' && head.workspace_id ? { id: head.workspace_id, kind: 'project', name: projects && projects[head.workspace_id] || null } : null };
+    var prev = null, linked = c.responses.some(function (x) { var m = x && (x.response || x); return m && m.parent_response_id !== undefined; });
+    c.responses.forEach(function (x, j) {
+      var m = x && (x.response || x);
+      if (!m || typeof m !== 'object') return;
+      var mid = String(m._id || ('m' + j));
+      if (conv.nodes[mid]) mid += '#' + j;
+      var sender = String(m.sender || 'unknown').toLowerCase(), role = sender === 'human' ? 'user' : sender, time = grokTime(m.create_time);
+      var above = [], counts = {}, extras = {};
+      function thought(s) { if (!blank(s)) above.push(plainMessage(null, role, 'thinking', time, [textPart(s)])); }
+      thought(m.thinking_trace);
+      (Array.isArray(m.agent_thinking_traces) ? m.agent_thinking_traces : []).forEach(function (a) { if (a && a.thinking_trace !== m.thinking_trace) thought(a.thinking_trace); });
+      if (Array.isArray(m.steps) && m.steps.length) addCount(conv.nonText, 'search or tool step', m.steps.length);
+      if (Array.isArray(m.file_attachments) && m.file_attachments.length) { addCount(extras, 'attached file', m.file_attachments.length); addCount(counts, 'attached file', m.file_attachments.length); }
+      (Array.isArray(m.card_attachments_json) ? m.card_attachments_json : []).forEach(function (s) { if (/"render_generated_image"/.test(String(s))) { addCount(extras, 'picture'); addCount(counts, 'picture'); } });
+      var parent = linked ? m.parent_response_id : prev;
+      addWithAbove(conv, mid, parent || null, above, plainMessage(mid, role, role === 'user' || role === 'assistant' ? 'speech' : 'hidden', time,
+        blank(m.message) ? [] : [textPart(m.message)], { extras: extras, nonText: counts, model: role === 'assistant' && m.model ? m.model : null }));
+      prev = mid;
+    });
+    return endConversation(conv, head.leaf_response_id);
+  }
+
+  /* ---- Gemini. Google Takeout gives one web page listing every prompt, newest first, each with its time and usually the
+     reply. Nothing in it says which chat a prompt was in, so nothing here claims to know: each prompt is read as a record
+     of its own, the records of every file given are put together, and only then are they laid out in sittings, records
+     less than an hour apart. The name of a Gem or notebook is on every record made with it, so those get sittings of
+     their own. Nothing in the page is ever drawn as a web page: its words are read out and its pictures never loaded. */
+
+  var GEMINI_QUIET = 3600; // seconds of quiet that end a sitting
+  var GEMINI_CELL = '<div class="outer-cell';
+  var ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: '\u00a0', emsp: '\u2003', ensp: '\u2002' };
+  function unescapeHtml(s) {
+    return s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, function (all, d, x, n) {
+      var c = d ? parseInt(d, 10) : x ? parseInt(x, 16) : null;
+      if (c !== null) return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : all;
+      return Object.prototype.hasOwnProperty.call(ENTITY, n) ? ENTITY[n] : all;
+    });
+  }
+
+  /* A reply's HTML as Markdown text: every word, with its headings, lists, tables, quotations and code kept as such. */
+  function htmlToMarkdown(h) {
+    var top = { tag: '', kids: [] }, open = [top], re = /<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|([^<]+|<)/gi, m;
+    while ((m = re.exec(h))) {
+      var here = open[open.length - 1];
+      if (m[4] !== undefined) { here.kids.push(unescapeHtml(m[4])); continue; }
+      var tag = m[2].toLowerCase();
+      if (m[1]) {
+        for (var i = open.length - 1; i > 0; i--) if (open[i].tag === tag) { open.length = i; break; }
+        continue;
+      }
+      var node = { tag: tag, kids: [], attrs: m[3] };
+      here.kids.push(node);
+      if (tag !== 'br' && tag !== 'hr' && tag !== 'img' && !/\/\s*$/.test(m[3])) open.push(node);
+    }
+    function attr(n, k) { var a = new RegExp('\\b' + k + '="([^"]*)"', 'i').exec(n.attrs || ''); return a ? unescapeHtml(a[1]) : ''; }
+    function raw(n) { return typeof n === 'string' ? n : n.tag === 'br' ? '\n' : n.kids.map(raw).join(''); }
+    var BLOCK = /^(p|div|h[1-6]|ul|ol|hr|pre|blockquote|table)$/;
+    function mark(s, w) { var x = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); return x[2] ? x[1] + w + x[2] + w + x[3] : s; }
+    function inline(n) {
+      if (typeof n === 'string') return n;
+      if (n.tag === 'br') return '\n';
+      if (n.tag === 'img') return '[picture' + (attr(n, 'alt') ? ': ' + attr(n, 'alt') : '') + ']';
+      if (n.tag === 'code') { var c = raw(n), t = c.indexOf('`') >= 0 ? '``' : '`'; return c ? t + c + t : ''; }
+      var s = n.kids.map(inline).join('');
+      if (n.tag === 'strong' || n.tag === 'b') return mark(s, '**');
+      if (n.tag === 'em' || n.tag === 'i') return mark(s, '*');
+      if (n.tag === 'a') { var href = attr(n, 'href'); return href && href !== s ? '[' + s + '](' + href + ')' : s; }
+      return s;
+    }
+    function indent(s, by) { return s.split('\n').map(function (l, i) { return i && l ? by + l : l; }).join('\n'); }
+    function row(r) { return '| ' + r.kids.filter(function (c) { return c.tag === 'td' || c.tag === 'th'; }).map(function (c) { return blocks(c).join(' ').replace(/\n/g, ' ').replace(/\|/g, '\\|').trim(); }).join(' | ') + ' |'; }
+    function rowsOf(n) { var out = []; n.kids.forEach(function (k) { if (k.tag === 'tr') out.push(k); else if (k.kids) out = out.concat(rowsOf(k)); }); return out; }
+    function block(n) {
+      if (/^h[1-6]$/.test(n.tag)) return '#'.repeat(+n.tag.charAt(1)) + ' ' + n.kids.map(inline).join('').trim();
+      if (n.tag === 'hr') return '---';
+      if (n.tag === 'pre') { var code = raw(n).replace(/\n$/, ''), fence = '```'; while (code.indexOf(fence) >= 0) fence += '`'; return fence + '\n' + code + '\n' + fence; }
+      if (n.tag === 'blockquote') return blocks(n).join('\n\n').split('\n').map(function (l) { return l ? '> ' + l : '>'; }).join('\n');
+      if (n.tag === 'table') { var rs = rowsOf(n); return rs.map(function (r, i) { return row(r) + (i ? '' : '\n|' + r.kids.filter(function (c) { return c.tag === 'td' || c.tag === 'th'; }).map(function () { return ' --- |'; }).join('')); }).join('\n'); }
+      if (n.tag === 'ul' || n.tag === 'ol') {
+        var at = parseInt(attr(n, 'start'), 10) || 1;
+        return n.kids.filter(function (k) { return typeof k !== 'string' || k.trim(); }).map(function (k) {
+          var lead = n.tag === 'ol' ? (at++) + '. ' : '- ';
+          return lead + indent((typeof k === 'string' ? [k.trim()] : k.tag === 'li' ? blocks(k) : [block(k)]).join('\n'), ' '.repeat(lead.length));
+        }).join('\n');
+      }
+      return blocks(n).join('\n\n');
+    }
+    /* What one element holds, as blocks: runs of words between block elements are blocks too. */
+    function blocks(n) {
+      var out = [], run = '';
+      function end() { var t = run.replace(/^\s+|\s+$/g, ''); if (t) out.push(t); run = ''; }
+      n.kids.forEach(function (k) {
+        if (typeof k !== 'string' && BLOCK.test(k.tag)) { end(); var b = block(k); if (b) out.push(b); } else run += inline(k);
+      });
+      end();
+      return out;
+    }
+    return blocks(top).join('\n\n');
+  }
+
+  var ZONES = { UTC: 0, GMT: 0, WET: 0, WEST: 1, BST: 1, CET: 1, CEST: 2, EET: 2, EEST: 3, SAST: 2, MSK: 3, IST: 5.5, SGT: 8, HKT: 8, PHT: 8, AWST: 8, JST: 9, KST: 9, ACST: 9.5,
+    ACDT: 10.5, AEST: 10, AEDT: 11, NZST: 12, NZDT: 13, BRT: -3, ART: -3, AST: -4, ADT: -3, NST: -3.5, NDT: -2.5, EST: -5, EDT: -4, CST: -6, CDT: -5, MST: -7, MDT: -6, PST: -8, PDT: -7, AKST: -9, AKDT: -8, HST: -10 };
+  var MONTH_OF = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  /* Google writes every time in the offset of the day of the download: "Mar 1, 2026, 10:00:00 AM EST" and "Mar 1, 2026,
+     11:00:00 AM EDT" are one moment. Returns seconds, or null for a time that cannot be read for certain. */
+  function geminiTime(s) {
+    var m = /^(?:([A-Z][a-z]{2})[a-z]* (\d{1,2}),|(\d{1,2}) ([A-Z][a-z]{2})[a-z]*) (20\d\d), (\d{1,2}):(\d\d):(\d\d)(?:\s([AP])M)? (\S+)$/.exec(s.replace(/[\s\u202f\u00a0]+/g, ' ').trim());
+    if (!m) return null;
+    var mo = MONTH_OF[(m[1] || m[4]).toLowerCase()], z = /^(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d\d))?$/.exec(m[10]);
+    var off = z ? (z[1] === '-' ? -1 : 1) * (+z[2] + (+z[3] || 0) / 60) : ZONES[m[10]];
+    if (mo === undefined || off === undefined) return null;
+    var h = m[9] ? (+m[6] % 12) + (m[9] === 'P' ? 12 : 0) : +m[6];
+    return Date.UTC(+m[5], mo, +(m[2] || m[3]), h, +m[7], +m[8]) / 1000 - off * 3600;
+  }
+
+  function isGeminiPage(text) { return text.indexOf(GEMINI_CELL) >= 0 && />\s*Gemini Apps\s*</.test(text); }
+
+  /* One downloaded page as records: {time, prompt, reply, label, files, activity}. */
+  function parseGeminiPage(text) {
+    var out = { records: [], unread: 0, others: 0 };
+    text.split(GEMINI_CELL).slice(1).forEach(function (cell) {
+      var kind = /mdl-typography--title">([\s\S]*?)<\/p>/.exec(cell);
+      if (!kind || !/Gemini Apps/.test(kind[1])) { out.others++; return; }
+      var from = cell.indexOf('mdl-typography--body-1">'), to = cell.indexOf('<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1 mdl-typography--text-right"');
+      if (from < 0) { out.unread++; return; }
+      var body = cell.slice(from + 24, to > from ? to : undefined).replace(/<\/div>\s*$/, '');
+      // Google's own lines end at <br>; the first that is a time ends the prompt, and what follows it is the reply
+      var at = 0, time = null, lines = [], next;
+      while (time === null && (next = body.indexOf('<br>', at)) >= 0) {
+        var line = body.slice(at, next);
+        at = next + 4;
+        if (line.length < 60 && line.indexOf('<') < 0) time = geminiTime(unescapeHtml(line));
+        if (time === null) lines.push(line);
+      }
+      if (time === null || !lines.length) { out.unread++; return; }
+      var first = unescapeHtml(lines[0]), r = { time: time, prompt: null, reply: htmlToMarkdown(body.slice(at)), label: null, files: [], activity: null };
+      if (/^Prompted(\s|$)/.test(first) || /^Prompted\s*</.test(lines[0])) r.prompt = first.replace(/^Prompted[\s\u00a0]?/, ''); else r.activity = first;
+      var more = [];
+      lines.slice(1).forEach(function (l) {
+        var used = /^([\s\S]*?) was used in this chat\.[\s\S]*href="https:\/\/gemini\.google\.com\/(gems|notebooks)\//.exec(l);
+        if (used) { r.label = { kind: used[2] === 'gems' ? 'gem' : 'notebook', name: unescapeHtml(used[1]) }; return; }
+        if (/^Attached \d+ files?\.?$/.test(l.trim())) return;
+        var link = /^[-\s\u00a0]*(?:&nbsp;)?<a href="(?!https?:)[^"]*">([\s\S]*?)<\/a>\s*$/.exec(l);
+        if (link) { r.files.push(unescapeHtml(link[1])); return; }
+        more.push(htmlToMarkdown(l));
+      });
+      // a prompt that was only a file: Google puts the file where the words would be
+      var only = r.prompt !== null && /^<a href="(?!https?:)[^"]*">([\s\S]*?)<\/a>\s*$/.exec(lines[0].replace(/^Prompted(?:\s|\u00a0|&nbsp;)*/, ''));
+      if (only) { r.files.push(unescapeHtml(only[1])); r.prompt = ''; }
+      if (more.length) { if (r.prompt !== null) r.prompt += (r.prompt ? '\n' : '') + more.join('\n'); else r.activity += '\n' + more.join('\n'); }
+      out.records.push(r);
+    });
+    return out;
+  }
+
+  /* The records of every file as one list, oldest first. Two records are one when the moment and the prompt are the same;
+     a reply one file lacks is taken from the file that has it. Two replies that differ are both kept. */
+  function joinGemini(pages) {
+    var by = {}, list = [], best = 0;
+    pages.forEach(function (p) {
+      var here = {}, replies = 0;
+      p.records.forEach(function (r) {
+        var k = r.time + '\u0000' + (r.prompt === null ? 'a' + r.activity : 'p' + r.prompt.replace(/\s+/g, ' ').trim());
+        here[k] = (here[k] || 0) + 1;
+        k += '\u0000' + here[k]; // the same words twice in one second are two records
+        if (r.reply) replies++;
+        var had = by[k];
+        if (!had) { had = by[k] = { key: k, time: r.time, prompt: r.prompt, activity: r.activity, label: r.label, files: r.files, replies: [] }; list.push(had); }
+        if (!had.label) had.label = r.label;
+        if (!had.files.length) had.files = r.files;
+        if (r.reply && !had.replies.some(function (x) { return x.replace(/\s+/g, '') === r.reply.replace(/\s+/g, ''); })) had.replies.push(r.reply);
+      });
+      best = Math.max(best, replies);
+    });
+    list.forEach(function (r) { r.replies.sort(function (a, b) { return b.length - a.length || (a < b ? -1 : 1); }); });
+    list.sort(function (a, b) { return a.time - b.time || (a.key < b.key ? -1 : 1); });
+    return { list: list, best: best };
+  }
+
+  function labelId(l) { return l ? l.kind + ':' + l.name : ''; }
+
+  function geminiSittings(list, seen) {
+    var out = [], cur = null, last = null, ids = {};
+    list.forEach(function (r) {
+      if (!cur || r.time - last.time >= GEMINI_QUIET || labelId(r.label) !== labelId(last.label)) { cur = []; out.push(cur); }
+      cur.push(r); last = r;
+    });
+    // other things Google lists (a canvas made, feedback given) with no prompt near them are counted, not listed as a chat
+    return out.filter(function (rs) { return rs.some(function (r) { return r.prompt !== null; }); }).map(function (rs) {
+      var id = 'gemini-' + new Date(rs[0].time * 1000).toISOString().slice(0, 19) + 'Z', label = rs[0].label;
+      var words = rs.map(function (r) { return r.prompt; }).filter(function (p) { return !blank(p); })[0] || rs.map(function (r) { return r.files[0] || r.activity; }).filter(Boolean)[0] || '(no title)';
+      words = words.replace(/\s+/g, ' ').trim();
+      var key = uniqueKey(seen, id);
+      var conv = { key: key, id: key, format: 'gemini', title: words.length > 80 ? loneTrim(words.slice(0, 79)) + '...' : words, created: rs[0].time, updated: rs[rs.length - 1].time, defaultModel: null,
+        nodes: {}, current: null, nonText: {}, group: label ? { id: labelId(label), kind: label.kind, name: label.name } : null };
+      var prev = null;
+      function put(id, role, kind, text, time, more) {
+        conv.nodes[id] = { id: id, parent: prev, children: [], msg: plainMessage(id, role, kind, time, blank(text) ? [] : [textPart(text)], more) };
+        for (var k in conv.nodes[id].msg.nonText) addCount(conv.nonText, k, conv.nodes[id].msg.nonText[k]);
+        prev = id;
+      }
+      rs.forEach(function (r) {
+        var rid = uniqueKey(ids, 'g' + r.time);
+        if (r.prompt === null) { put(rid, 'tool', 'tool', r.activity, r.time, { name: 'Gemini' }); return; }
+        var files = {};
+        r.files.forEach(function (n) { addCount(files, isPicture(n) ? 'picture' : 'attached file'); });
+        put(rid, 'user', 'speech', r.prompt, r.time, { extras: files, nonText: files, note: r.replies.length ? null : NO_REPLY });
+        // Google gives one time for a prompt and its reply
+        if (r.replies.length) put(rid + '-reply', 'assistant', 'speech', r.replies[0], r.time);
+        r.replies.slice(1).forEach(function (t, i) { put(rid + '-other-' + (i + 1), 'assistant', 'hidden', t, r.time); });
+      });
+      return endConversation(conv, prev);
+    });
+  }
+  // a pair of halves that make one sign is never cut in two
+  function loneTrim(s) { return /[\ud800-\udbff]$/.test(s) ? s.slice(0, -1) : s; }
+
+  function readGemini(pages, seen) {
+    var joined = joinGemini(pages), asked = joined.list.filter(function (r) { return r.prompt !== null; });
+    var labels = {};
+    asked.forEach(function (r) { if (r.label && r.label.kind === 'gem') labels[r.label.name] = (labels[r.label.name] || 0) + 1; });
+    var replied = asked.filter(function (r) { return r.replies.length; }).length;
+    return { conversations: geminiSittings(joined.list, seen),
+      facts: { files: pages.length, prompts: asked.length, replies: replied, noReply: asked.length - replied, more: replied - joined.best, gems: Object.keys(labels).sort(function (a, b) { return labels[b] - labels[a]; }),
+        activity: joined.list.length - asked.length, unread: pages.reduce(function (n, p) { return n + p.unread; }, 0), twoReplies: asked.filter(function (r) { return r.replies.length > 1; }).length } };
+  }
+
+  /* A chat given in two files, where one goes on longer than the other: the longer holds all of the shorter, so only it is
+     kept. Two that differ in any other way are both kept. */
+  function keepLonger(convs, stats) {
+    var by = {}, drop = {};
+    convs.forEach(function (c) { if (c.format === 'claude' || c.format === 'grok') (by[c.format + c.id] = by[c.format + c.id] || []).push(c); });
+    function holds(a, b) { return Object.keys(b.nodes).every(function (k) { var x = a.nodes[k]; return x && x.msg.text === b.nodes[k].msg.text && x.msg.kind === b.nodes[k].msg.kind; }); }
+    Object.keys(by).forEach(function (k) {
+      var list = by[k];
+      if (list.length < 2) return;
+      list.forEach(function (b, i) { if (list.some(function (a, j) { return i !== j && !drop[a.key] && holds(a, b); })) { drop[b.key] = true; stats.differentTwice--; stats.grown++; } });
+      var kept = list.filter(function (c) { return !drop[c.key]; });
+      list.filter(function (c) { return drop[c.key]; }).forEach(function (c) { c.dropped = true; });
+      kept.forEach(function (c, i) { c.newKey = c.id + (i ? '#' + (i + 1) : ''); });
+    });
+    var out = convs.filter(function (c) { return !c.dropped; });
+    out.forEach(function (c) { if (c.newKey) { c.key = c.newKey; delete c.newKey; } });
+    return out;
+  }
+
+  /* ---- A chat pasted by hand, from an app that gives no export. The page keeps it as a small file of its own: the text
+     exactly as it was pasted, and the messages the steward marked in it. Times are never made up; a day may be given. */
+
+  var PASTED = 'presence-architecture-kit-pasted-chat';
+  function goodDay(d) { return typeof d === 'string' && /^20\d\d-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d; }
+
+  function parsePastedOne(c, idx, seen) {
+    var id = String(c.id || 'pasted-' + (idx + 1)), key = uniqueKey(seen, id);
+    // a day with no hour: the moment stands for the same day in nearly every time zone, and only the day is ever shown
+    var day = goodDay(c.day) ? c.day : null, at = day ? Date.parse(day + 'T10:00:00Z') / 1000 : null;
+    var conv = { key: key, id: id, format: 'pasted', title: blank(c.title) ? '(no title)' : c.title, created: at, updated: at, day: day, app: blank(c.app) ? null : String(c.app), defaultModel: null, nodes: {}, current: null, nonText: {}, group: null };
+    var prev = null;
+    c.messages.forEach(function (m, i) {
+      if (!m || typeof m.text !== 'string') return;
+      var mid = 'p' + (i + 1);
+      conv.nodes[mid] = { id: mid, parent: prev, children: [], msg: plainMessage(mid, m.who === 'you' ? 'user' : 'assistant', 'speech', null, blank(m.text) ? [] : [textPart(m.text)]) };
+      prev = mid;
+    });
+    return endConversation(conv, prev);
+  }
+
+  /* A first guess at who spoke, from what copied chats hold: a name before each message, or the row of buttons the app
+     shows under one. It is only a guess, and the steward puts it right on the screen. Every line of the text is in a
+     message, or in `left` when it is a name or a button of the app. names: {you, ai}, as they stand in the text. */
+  var YOU_WORDS = ['you', 'user', 'human', 'me'];
+  var AI_WORDS = ['assistant', 'ai', 'chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'copilot', 'deepseek', 'mistral', 'le chat', 'meta ai', 'perplexity', 'qwen'];
+  var BUTTON_LINE = /^(edit|copy|share|retry|regenerate|like|dislike|good response|bad response|read aloud|copy link)$/i;
+  var UNDER_REPLY = /^(retry|regenerate|like|dislike|good response|bad response|read aloud)$/i;
+
+  function guessSpeakers(text, names) {
+    names = names || {};
+    var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    function wordsFor(list, own) { return (blank(own) ? [] : [own.trim()]).concat(list).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|'); }
+    function labelOf(who, words) {
+      var re = new RegExp('^[#>\\s]*[*_]*(?:' + words + ')(?![\\p{L}\\p{N}])(\\s+said)?\\s*[*_]*\\s*(:?)\\s*[*_]*\\s*(.*)$', 'iu');
+      return function (l) {
+        var m = re.exec(l);
+        if (!m || (!m[2] && m[3].trim())) return null;
+        return { who: who, style: m[1] ? 'said' : m[2] ? 'colon' : 'bare', rest: m[3] };
+      };
+    }
+    var you = labelOf('you', wordsFor(YOU_WORDS, names.you)), ai = labelOf('ai', wordsFor(AI_WORDS, names.ai));
+    var hits = lines.map(function (l) { return l.length < 1e5 ? you(l) || ai(l) : null; }), best = null;
+    ['said', 'colon', 'bare'].forEach(function (style) {
+      var n = { you: 0, ai: 0 };
+      hits.forEach(function (h) { if (h && h.style === style) n[h.who]++; });
+      if (n.you && n.ai && (!best || n.you + n.ai > best.n)) best = { style: style, n: n.you + n.ai };
+    });
+    // rows of two or more of the app's buttons, with nothing but blank lines among them
+    var button = lines.map(function () { return false; }), rows = [];
+    for (var i = 0; i < lines.length; i++) {
+      if (!BUTTON_LINE.test(lines[i].trim())) continue;
+      var end = i, at = [i];
+      for (var j = i + 1; j < lines.length && (blank(lines[j]) || BUTTON_LINE.test(lines[j].trim())); j++) if (!blank(lines[j])) { at.push(j); end = j; }
+      if (at.length > 1) { at.forEach(function (k) { button[k] = true; }); rows.push({ from: i, to: end, reply: at.some(function (k) { return UNDER_REPLY.test(lines[k].trim()); }) }); }
+      i = end;
+    }
+    var out = [], left = [], cur = null;
+    function start(who) { cur = { who: who, lines: [] }; out.push(cur); }
+    if (best) {
+      lines.forEach(function (l, n) {
+        var h = hits[n];
+        if (button[n]) { left.push(l); return; }
+        if (h && h.style === best.style) {
+          start(h.who);
+          left.push(h.rest ? l.slice(0, l.length - h.rest.length) : l);
+          if (h.rest) cur.lines.push(h.rest);
+          return;
+        }
+        if (!cur) { if (blank(l)) return; var firstHit = hits.filter(function (x) { return x && x.style === best.style; })[0]; start(firstHit.who === 'you' ? 'ai' : 'you'); }
+        cur.lines.push(l);
+      });
+    } else if (rows.length) {
+      var from = 0, before = null;
+      rows.forEach(function (r) {
+        var seg = lines.slice(from, r.from), who = r.reply ? 'ai' : 'you', words = [];
+        seg.forEach(function (l, n) { if (!blank(l)) words.push(n); });
+        if (words.length) {
+          var other = who === 'you' ? 'ai' : 'you';
+          // the row under one speaker's message, after a row under the other's: all between is that speaker's
+          if (before === null ? who === 'you' : before === other) { start(who); cur.lines = seg; } else if (who === 'you') {
+            // only the end of the steward's message is marked: its last line is surely theirs
+            var cut = words[words.length - 1];
+            if (words.length > 1) { start('ai'); cur.lines = seg.slice(0, cut); }
+            start('you'); cur.lines = seg.slice(cut);
+          } else {
+            start('you'); cur.lines = seg.slice(0, words[0] + 1);
+            if (words.length > 1) { start('ai'); cur.lines = seg.slice(words[0] + 1); }
+          }
+        }
+        for (var k = r.from; k <= r.to; k++) if (button[k]) left.push(lines[k]);
+        from = r.to + 1; before = who;
+      });
+      if (!blank(lines.slice(from).join(''))) { start(before === 'you' ? 'ai' : 'you'); cur.lines = lines.slice(from); }
+    } else { start('you'); cur.lines = lines; }
+    out = out.map(function (m) { return { who: m.who, lines: trimLines(m.lines) }; }).filter(function (m) { return m.lines.length; });
+    return { messages: out, left: left, how: best ? 'names' : rows.length ? 'buttons' : null };
+  }
+  function trimLines(l) {
+    var a = 0, b = l.length;
+    while (a < b && blank(l[a])) a++;
+    while (b > a && blank(l[b - 1])) b--;
+    return l.slice(a, b);
+  }
+
+  /* o: {id, title, app, day, pasted, messages: [{who, lines}]} */
+  function pastedChat(o) {
+    return JSON.stringify({ format: PASTED, version: 1, id: o.id, title: o.title || '', app: o.app || '', day: goodDay(o.day) ? o.day : '',
+      messages: o.messages.map(function (m) { return { who: m.who, text: m.lines.join('\n') }; }), pasted: o.pasted }, null, 1);
+  }
+
   /* Every record by its own shape, so one odd record never stops the rest. */
   function parseRecords(list, seen, stats) {
     var out = [];
@@ -719,6 +1211,9 @@
       var s = recordShape(list[i]);
       if (s === 'chatgpt') { out.push(parseChatGPTOne(list[i], i, seen)); stats.kinds.chatgpt = true; }
       else if (s === 'openwebui') { out.push(parseOpenWebUIOne(list[i], i, seen)); stats.kinds.openwebui = true; }
+      else if (s === 'claude') { out.push(parseClaudeOne(list[i], i, seen)); stats.kinds.claude = true; }
+      else if (s === 'grok') { out.push(parseGrokOne(list[i], i, seen, stats.projects)); stats.kinds.grok = true; }
+      else if (s === 'pasted') { out.push(parsePastedOne(list[i], i, seen)); stats.kinds.pasted = true; }
       else stats.notConversations++;
     }
     return out;
@@ -806,14 +1301,15 @@
   /* The versions of a message: the other children of the fork above it. When the message sits under nodes that
      hold no message (an export can have those), the fork is the first one above them, and the entry for the branch
      the message is on is the message itself, so the versions stay reachable from the message on screen. */
+  function ownerOf(conv, x) { var m = conv.nodes[x].msg; return m && m.partOf || x; }
   function versionsOf(conv, id) {
     var cur = id, seen = {};
     while (conv.nodes[cur] && !seen[cur]) {
       seen[cur] = true;
       var n = conv.nodes[cur];
       var sibs = n.parent && conv.nodes[n.parent] ? conv.nodes[n.parent].children : kidsOf(conv, ROOT_FORK);
-      if (sibs.length > 1) return sibs.map(function (x) { return x === cur ? id : x; });
-      if (!n.parent || !conv.nodes[n.parent] || conv.nodes[n.parent].msg) break;
+      if (sibs.length > 1) return sibs.map(function (x) { return x === cur ? id : ownerOf(conv, x); });
+      if (!n.parent || !conv.nodes[n.parent] || (conv.nodes[n.parent].msg && conv.nodes[n.parent].msg.partOf !== id)) break;
       cur = n.parent;
     }
     return [id];
@@ -833,7 +1329,7 @@
       seen[cur] = true;
       var cn = conv.nodes[cur];
       var fork = cn.parent && conv.nodes[cn.parent] ? cn.parent : ROOT_FORK;
-      if (kidsOf(conv, fork).length > 1 || fork === ROOT_FORK || conv.nodes[fork].msg || seen[fork]) { out[fork] = cur; break; }
+      if (kidsOf(conv, fork).length > 1 || fork === ROOT_FORK || (conv.nodes[fork].msg && conv.nodes[fork].msg.partOf !== id) || seen[fork]) { out[fork] = cur; break; }
       cur = fork;
     }
     // forks that are now equal to what the path would take anyway are dropped
@@ -876,6 +1372,7 @@
       if (has(it.msg.time)) { first = minT(first, it.msg.time); last = maxT(last, it.msg.time); days[fmtDate(it.msg.time, tz)] = true; }
     });
     if (!Object.keys(models).length && conv.defaultModel) models[conv.defaultModel] = true;
+    if (first === null && conv.day && n) { first = last = conv.created; days[conv.day] = true; }
     var dayList = Object.keys(days).sort();
     return { models: models, messages: n, first: first, last: last, days: dayList,
       firstDay: dayList.length ? dayList[0] : null, lastDay: dayList.length ? dayList[dayList.length - 1] : null };
@@ -895,7 +1392,7 @@
     convs.forEach(function (c) {
       if (!c.group) return;
       var g = by[c.group.id];
-      if (!g) { g = by[c.group.id] = { id: c.group.id, kind: c.group.kind, count: 0, first: null, last: null, firstDay: null, lastDay: null, hint: null, hintTime: null }; list.push(g); }
+      if (!g) { g = by[c.group.id] = { id: c.group.id, kind: c.group.kind, count: 0, first: null, last: null, firstDay: null, lastDay: null, hint: null, hintTime: null, name: c.group.name || null }; list.push(g); }
       if (g.kind !== c.group.kind && c.group.kind === 'project') g.kind = 'project';
       g.count++;
       var f = factsOf(c);
@@ -910,12 +1407,14 @@
 
   function plural(n, one, many) { return fmtNum(n) + ' ' + (n === 1 ? one : many); }
 
-  var GROUP_KIND = { project: 'Project', gpt: 'Custom GPT', folder: 'Folder' };
+  var GROUP_KIND = { project: 'Project', gpt: 'Custom GPT', folder: 'Folder', gem: 'Gem', notebook: 'Notebook' };
 
-  /* A group's label. Never its id: the export holds no name, so the label says what can be known. */
+  /* A group's label. Never its id. Grok's export names its projects; the others hold no name, so the label says what
+     can be known. */
   function groupLabel(g) {
     var dates = g.firstDay ? (g.lastDay && g.lastDay !== g.firstDay ? g.firstDay + ' to ' + g.lastDay : g.firstDay) : 'no dates recorded';
     var hint = g.hint.length > 60 ? g.hint.slice(0, 59) + '...' : g.hint;
+    if (g.name) return GROUP_KIND[g.kind] + ' "' + g.name + '", ' + plural(g.count, 'conversation', 'conversations') + ', ' + dates;
     return GROUP_KIND[g.kind] + ', ' + plural(g.count, 'conversation', 'conversations') + ', ' + dates + ', begins with "' + hint + '"';
   }
 
@@ -965,6 +1464,7 @@
   }
 
   function conversationFileOrder(name) {
+    if (/(?:^|\/)prod-grok-backend\.json$/i.test(name)) return -1; // Grok's file of conversations
     var m = /(?:^|\/)conversations(?:-(\d+))?\.json$/i.exec(name);
     return m ? (m[1] ? parseInt(m[1], 10) : -1) : null;
   }
@@ -980,14 +1480,25 @@
     return out;
   }
 
-  var FORMAT_LABEL = { chatgpt: 'ChatGPT export', openwebui: 'Open WebUI chat export', mixed: 'ChatGPT and Open WebUI conversations' };
+  var FORMAT_NAME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', grok: 'Grok', openwebui: 'Open WebUI', pasted: 'pasted' };
+  function formatLabel(kinds) {
+    if (kinds.length === 1 && kinds[0] === 'pasted') return 'Pasted chat';
+    if (kinds.length === 1) return FORMAT_NAME[kinds[0]] + (kinds[0] === 'openwebui' ? ' chat export' : ' export');
+    var n = Object.keys(FORMAT_NAME).filter(function (k) { return kinds.indexOf(k) >= 0; }).map(function (k) { return FORMAT_NAME[k]; });
+    return n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] + ' conversations';
+  }
 
   /* files: Blob/File list (each with .name). Returns what was found. Throws ReadError with a plain message. */
   async function loadExport(files, onStep) {
     files = Array.prototype.slice.call(files || []);
     if (!files.length) throw ReadError(MSG_UNKNOWN);
     var given = files.map(function (f) { return { name: fileName(f), size: f.size, blob: f }; });
-    var jsonDocs = [], zipOthers = [], zipName = null, numberedNames = [];
+    var jsonDocs = [], zipOthers = [], zipName = null, numberedNames = [], partOnly = [], geminiPages = [], geminiNames = [];
+    function gemini(name, text) {
+      var p = parseGeminiPage(text);
+      if (!p.records.length && p.unread) throw ReadError(MSG_GEMINI_DATES);
+      geminiPages.push(p); geminiNames.push(name);
+    }
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
       if (f.size === 0) throw ReadError('This file is empty');
@@ -1007,17 +1518,34 @@
           else zipOthers.push({ name: e.name, size: e.size });
         }
         var docsBefore = jsonDocs.length;
+        // Google Takeout: Gemini's page of activity, whatever the folder is called in the person's language. Only pages kept in
+        // a folder for Gemini are opened; the rest of a Google download is never read.
+        var pagesBefore = geminiPages.length, isTakeout = entries.some(function (e) { return /^Takeout\//i.test(e.name); });
         if (!convEntries.length) {
-          // an Open WebUI export inside a ZIP: any .json that holds chats
+          var web = entries.filter(function (e) { return !e.isDir && /\.html?$/i.test(e.name) && /gemini/i.test(e.name.replace(/[^/]*$/, '')); });
+          for (var w = 0; w < web.length; w++) {
+            var page = utf8(await zipEntryBytes(f, web[w]));
+            if (!isGeminiPage(page)) continue;
+            if (onStep) await onStep('read', web[w].name);
+            gemini(web[w].name, page);
+            var pageName = web[w].name;
+            zipOthers = zipOthers.filter(function (z) { return z.name !== pageName; });
+          }
+          if (isTakeout && geminiPages.length === pagesBefore) throw ReadError(entries.some(function (e) { return !e.isDir && /\.json$/i.test(e.name) && /activity[^/]*\/[^/]*gemini/i.test(e.name.replace(/[^/]*$/, '')); }) ? MSG_GEMINI_JSON : MSG_GEMINI_NONE);
+        }
+        if (!convEntries.length && geminiPages.length === pagesBefore) {
+          // an Open WebUI export inside a ZIP, or one whose file has another name: any .json that holds chats
           var other = entries.filter(function (e) { return /\.json$/i.test(e.name) && !e.isDir; });
           for (var o = 0; o < other.length; o++) {
             var d;
             try { d = await parseJsonBytes(await zipEntryBytes(f, other[o])); } catch (x) { continue; }
-            if (detectFormat(d) === 'openwebui') {
+            var kindOf = detectFormat(d);
+            if (kindOf && kindOf !== 'chatgpt') {
               jsonDocs.push({ name: other[o].name, order: 1e6 + o, data: d });
               zipOthers = zipOthers.filter(function (z) { return z.name !== other[o].name; });
             }
           }
+          if (jsonDocs.length === docsBefore && isClaudePart(fileName(f))) { partOnly.push(fileName(f)); continue; }
           // this ZIP itself must hold chats, even when another file given beside it does
           if (jsonDocs.length === docsBefore) throw ReadError('This ZIP file holds no conversations file');
         }
@@ -1033,10 +1561,16 @@
         if (onStep) await onStep('read', fileName(f));
         var whole;
         try { whole = new Uint8Array(await f.arrayBuffer()); } catch (e) { if (e instanceof RangeError) throw ReadError(MSG_TOO_LARGE); throw e; }
+        if (/\.html?$/i.test(fileName(f)) || whole[0] === 60) { // a web page
+          var html = utf8(whole);
+          if (!isGeminiPage(html)) throw ReadError(MSG_UNKNOWN);
+          gemini(fileName(f), html);
+          continue;
+        }
         var dd = await parseJsonBytes(whole);
         var ord = conversationFileOrder(fileName(f));
         if (ord !== null) numberedNames.push(fileName(f));
-        jsonDocs.push({ name: fileName(f), order: ord === null ? 1e6 + i : ord, data: dd });
+        jsonDocs.push({ name: fileName(f), order: ord === null ? 1e6 + i : ord, data: dd, file: i });
       }
     }
     // numbered files by their number, then other files by name, so the order the files were picked in never
@@ -1048,14 +1582,15 @@
       if (an) return a.order - b.order;
       return a.name < b.name ? -1 : a.name > b.name ? 1 : a.pick - b.pick;
     });
-    var stats = { notConversations: 0, kinds: {}, sameTwice: 0, differentTwice: 0 };
+    var stats = { notConversations: 0, kinds: {}, projects: {}, sameTwice: 0, differentTwice: 0, grown: 0 };
     var seen = {}, conversations = [], records = 0, byId = {};
     for (var m = 0; m < jsonDocs.length; m++) {
       var doc = jsonDocs[m];
-      var list = Array.isArray(doc.data) ? doc.data : [doc.data];
+      var list = recordsIn(doc.data);
+      if (doc.data && Array.isArray(doc.data.projects)) doc.data.projects.forEach(function (p) { if (p && p.workspace_id && !blank(p.name)) stats.projects[p.workspace_id] = p.name; });
       // one odd file among several is counted and skipped; it stops the load only when it is the only file
-      if (!Array.isArray(doc.data) && !recordShape(doc.data)) {
-        if (jsonDocs.length === 1) throw ReadError(MSG_UNKNOWN);
+      if (!Array.isArray(doc.data) && list[0] === doc.data && !recordShape(doc.data)) {
+        if (jsonDocs.length === 1) throw ReadError(isClaudeLinks(doc.data) ? MSG_CLAUDE_LINKS : MSG_UNKNOWN);
         stats.notConversations++; records++; continue;
       }
       records += list.length;
@@ -1063,7 +1598,7 @@
       // the same, both kept and counted when they differ
       list = list.filter(function (rec) {
         if (!recordShape(rec)) return true;
-        var cid = String(rec.conversation_id || rec.id || '');
+        var cid = recordId(rec);
         if (!cid) return true;
         // each record is written out as text only when its id was already seen in another file, so one very large
         // export is never copied whole into text
@@ -1075,20 +1610,31 @@
         stats.differentTwice++; return true;
       });
       var part = parseRecords(list, seen, stats);
-      for (var p = 0; p < part.length; p++) conversations.push(part[p]);
+      for (var p = 0; p < part.length; p++) { if (part[p].format === 'pasted') part[p].file = doc.file; conversations.push(part[p]); }
+    }
+    conversations = keepLonger(conversations, stats);
+    var geminiFacts = null;
+    if (geminiPages.length) {
+      var gem = readGemini(geminiPages, seen);
+      conversations = conversations.concat(gem.conversations);
+      records += geminiPages.length;
+      geminiFacts = gem.facts;
+      if (gem.conversations.length) stats.kinds.gemini = true;
     }
     if (!conversations.length && stats.notConversations) throw ReadError(MSG_UNKNOWN);
+    if (!jsonDocs.length && partOnly.length) throw ReadError(MSG_CLAUDE_PART);
     if (!records || !conversations.length) throw ReadError(MSG_EMPTY_EXPORT);
     var kinds = Object.keys(stats.kinds);
     var format = kinds.length > 1 ? 'mixed' : kinds[0];
     return {
       format: format,
-      formatLabel: FORMAT_LABEL[format],
+      formatLabel: formatLabel(kinds),
       conversations: conversations,
       given: given,
       zipName: zipName,
       zipOthers: zipOthers,
-      readFiles: jsonDocs.map(function (d) { return d.name; }),
+      readFiles: jsonDocs.map(function (d) { return d.name; }).concat(geminiNames),
+      gemini: geminiFacts, grown: stats.grown, noChatsIn: partOnly,
       notConversations: stats.notConversations,
       sameTwice: stats.sameTwice, differentTwice: stats.differentTwice,
       missingNumbered: missingNumbered(numberedNames)
@@ -1105,7 +1651,7 @@
       models: {}, nonText: {}, zipOthers: loaded.zipOthers, given: loaded.given.map(function (g) { return { name: g.name, size: g.size }; }),
       readFiles: loaded.readFiles, noTime: 0, notConversations: loaded.notConversations || 0,
       sameTwice: loaded.sameTwice || 0, differentTwice: loaded.differentTwice || 0,
-      missingNumbered: loaded.missingNumbered || [], noTree: 0, guessedEnding: 0
+      missingNumbered: loaded.missingNumbered || [], noTree: 0, guessedEnding: 0, gemini: loaded.gemini || null, grown: loaded.grown || 0, noChatsIn: loaded.noChatsIn || []
     };
     loaded.conversations.forEach(function (c) {
       if (c.first !== null && c.first !== undefined && (r.first === null || c.first < r.first)) r.first = c.first;
@@ -1391,9 +1937,11 @@
     return lines.join('\n');
   }
 
+  // a pasted chat may have a day the steward gave, never an hour
+  function startedLine(info, tz, sep) { return info.day ? 'Date given by the steward' + sep + info.day : 'Started' + sep + fmtDateTime(info.first, tz); }
   function convHeading(seg, info, tz) {
     return ['## ' + seg.convNo + ' ' + seg.title, '',
-      'Conversation id: ' + info.id + ' | Started: ' + fmtDateTime(info.first, tz) +
+      'Conversation id: ' + info.id + ' | ' + startedLine(info, tz, ': ') + (info.made ? ' | ' + info.made : '') +
       (seg.continuedFrom ? ' | Continued from ' + seg.continuedFrom + ', picks up at ' + msgNumber(seg.fromMsg) : ''), '', ''].join('\n');
   }
 
@@ -1412,7 +1960,7 @@
     var nt = nonTextLine(m.extras);
     return '### ' + convNo + '-' + msgNumber(item.number) + ' | ' + speakerLabel(m, names) + ' | ' + fmtDateTime(m.time, tz) + '\n' +
       locatorLine(volNo, convNo, item.number, m.id) + '\n' +
-      (nt ? 'Not shown as text: ' + nt + '\n' : '') + segmentsText(item.sg);
+      (nt ? 'Not shown as text: ' + nt + '\n' : '') + segmentsText(item.sg) + (m.note ? '[' + m.note + ']\n\n' : '');
   }
 
   /* Items of one conversation for the Library: kept messages, and one line for each run of messages left out. */
@@ -1761,14 +2309,16 @@
   var NOOK_OPEN_PATH = 'To open a path: in your file manager, press Ctrl+L and paste the path. This is for Linux.';
   var NOOK_HIDDEN = '.local is a hidden folder. To show hidden folders, press Ctrl+H in your file manager.';
   var NOOK_HEADER = '---\nname: console\ndescription: Who I am and where my things are\n---\n';
-  // the most the Nook reads of one file; memory/console.md is held to it with its header counted
+  // the most the Nook reads of one file
   var NOOK_READ_MAX = 25000;
   var FRONT_MATTER = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
   // a Console that already starts with a header of its own is written as it is: never two headers
   function nookHasHeader(text) { return FRONT_MATTER.test(text); }
   function nookConsoleFile(text) { return nookHasHeader(text) ? text : NOOK_HEADER + text; }
-  // the most characters the Console itself may have so that memory/console.md, header and all, is read whole
-  function nookConsoleLimit(text) { return nookHasHeader(text) ? NOOK_READ_MAX : NOOK_READ_MAX - NOOK_HEADER.length; }
+  // The Nook's box for the Console holds 6,000 characters. The Nook takes the header off and writes longer paths in, so
+  // the Console is held to 5,500 without its header.
+  var NOOK_CONSOLE_MAX = 5500;
+  function nookConsoleOver(text) { return text.replace(FRONT_MATTER, '').length > NOOK_CONSOLE_MAX; }
   var OWUI_FILE = 'conversations-for-open-webui.json';
   var OWUI_LEFT_OUT = 'Messages you left out of the Library are not in the imported chats.';
   var ANSWER_NAME = 'Answer from the old home.md';
@@ -1939,7 +2489,8 @@
       // a conversation's dates are those of the messages the Library holds, as in its volumes
       var placedTimes = { first: null, last: null };
       items.forEach(function (x) { if (!x.gap && x.msg.time !== null && x.msg.time !== undefined && isFinite(x.msg.time)) { placedTimes.first = minT(placedTimes.first, x.msg.time); placedTimes.last = maxT(placedTimes.last, x.msg.time); } });
-      var info = { key: conv.key, id: conv.id, convNo: convNo, title: conv.title, first: placedTimes.first, last: placedTimes.last,
+      if (placedTimes.first === null && conv.day) placedTimes.first = placedTimes.last = conv.created;
+      var info = { key: conv.key, id: conv.id, made: conv.format === 'gemini' && conv.group ? GROUP_KIND[conv.group.kind] + ': ' + conv.group.name : '', day: conv.day || null, convNo: convNo, title: conv.title, first: placedTimes.first, last: placedTimes.last,
         messages: 0, leftOut: 0, places: [], noTree: !!conv.noTree, guessedEnding: !!conv.guessedEnding, orderLinked: conv.orderLinked || 0 };
       convInfo.push(info);
       var lastVolumeFile = null;
@@ -1957,7 +2508,7 @@
           }
           var block = messageBlock(it, convNo, cur.number, names, tz);
           add += block;
-          var t = it.gap ? null : it.msg.time;
+          var t = it.gap ? null : it.msg.time === null && conv.day ? conv.created : it.msg.time;
           var trial = { number: cur.number, fileName: cur.fileName, messageCount: cur.messageCount + (it.gap ? 0 : 1),
             first: minT(cur.first, t), last: maxT(cur.last, t),
             segments: newSeg ? cur.segments.concat([newSeg]) : cur.segments.map(function (s) { return s === seg ? Object.assign({}, s, { toMsg: it.toNumber }) : s; }) };
@@ -2151,7 +2702,7 @@
           var s = v.segments[segIdx];
           var info = infoByKey[p.key];
           out.push('<h3 id="' + esc(s.convNo + '-' + v.fileName.replace(/\.md$/, '')) + '">' + esc(s.convNo + ' ' + s.title) + '</h3>',
-            '<p class="meta">' + esc('Started ' + fmtDateTime(info.first, tz) + (s.continuedFrom ? ' | continued from ' + s.continuedFrom + ', picks up at ' + msgNumber(s.fromMsg) : '')) + '</p>');
+            '<p class="meta">' + esc(startedLine(info, tz, ' ') + (s.continuedFrom ? ' | continued from ' + s.continuedFrom + ', picks up at ' + msgNumber(s.fromMsg) : '')) + '</p>');
           lastKey = p.key;
         }
         if (p.gap) { out.push('<div class="marker gap">' + esc('[' + gapLine(p.gap) + ']') + '</div>'); return; }
@@ -2161,7 +2712,7 @@
           ' <span class="meta">' + esc(fmtDateTime(m.time, tz)) + '</span></div>' +
           '<div class="loc">' + esc(locatorLine(v.number, p.convNo, p.number, m.id)) + '</div>' +
           (nt ? '<div class="meta">' + esc('Not shown as text: ' + nt) + '</div>' : '') +
-          segmentsHtml(p.sg) + '</article>');
+          segmentsHtml(p.sg) + (m.note ? '<p class="nt">[' + esc(m.note) + ']</p>' : '') + '</article>');
       });
       out.push('</section>');
     });
@@ -2200,15 +2751,33 @@
      accent is stored): paths in the ZIP are kept unique by this key. */
   function pathKey(n) { n = String(n); return (n.normalize ? n.normalize('NFC') : n).toLowerCase(); }
 
+  /* Which of the files given are chats pasted by hand: the page made those files itself, so a saved folder always holds
+     them. The size limit is for the files that came from an app. */
+  function pastedFiles(loaded) {
+    var is = {};
+    if (loaded) loaded.conversations.forEach(function (c) { if (c.format === 'pasted' && c.file !== undefined) is[c.file] = true; });
+    return loaded ? loaded.given.map(function (g, i) { return !!is[i]; }) : [];
+  }
+  function exportBytes(loaded) { var p = pastedFiles(loaded), n = 0; if (loaded) loaded.given.forEach(function (g, i) { if (!p[i]) n += g.size; }); return n; }
+  /* What the originals are, for the words about them: 'one' file, 'files', 'paste' or 'both' */
+  function originalsKind(loaded) {
+    var p = pastedFiles(loaded), n = p.filter(Boolean).length;
+    return !n ? (p.length > 1 ? 'files' : 'one') : n === p.length ? 'paste' : 'both';
+  }
+
   var READ_ME_LATER = 'For this page and for programs. You can leave these alone.';
   // by the save buttons and at the top of Read me.txt, when the ZIP holds the whole export;
   // the second sentence only when it holds a folder for a home
   var BACKUP_LINE = 'This ZIP is your private backup. It holds your whole original export.';
   var BACKUP_HOMES = 'The files for a new home are in the folders named for each home.';
-  function backupLine(homes) { var h = homes || {}; return BACKUP_LINE + (h.nook || h.openWebUI || h.chatApp ? ' ' + BACKUP_HOMES : ''); }
+  var BACKUP_OF = { one: BACKUP_LINE, files: 'This ZIP is your private backup. It keeps your original files whole.', paste: 'This ZIP is your private backup. It keeps the text you pasted whole.',
+    both: 'This ZIP is your private backup. It keeps your original files and the text you pasted whole.' };
+  var READ_ME_ORIGINAL = { one: 'Original/ holds the export exactly as it was given.', files: 'Original/ holds the files exactly as they were given.', paste: 'Original/ holds the text you pasted, whole.',
+    both: 'Original/ holds the files exactly as they were given, and the text you pasted, whole.' };
+  function backupLine(homes, kind) { var h = homes || {}; return BACKUP_OF[kind || 'one'] + (h.nook || h.openWebUI || h.chatApp ? ' ' + BACKUP_HOMES : ''); }
   function makeReadMe(st) {
     var names = st.names;
-    var lines = st.exportGiven && st.originalIncluded ? [backupLine((st.movingIn || {}).homes)] : [];
+    var lines = st.exportGiven && st.originalIncluded ? [backupLine((st.movingIn || {}).homes, st.kind)] : [];
     lines.push('Library of ' + names.being + '.');
     lines.push(st.libraryMade ? 'This folder holds the saved conversations of ' + names.being + ' and ' + names.steward + '.'
       : 'This folder holds what was saved for ' + names.being + ' and ' + names.steward + '. No Library was made in it.');
@@ -2229,9 +2798,9 @@
     (st.addOnLines || []).forEach(function (l) { lines.push(l); });
     if (st.savedByHand) lines.push('Saved by hand/ holds what was copied in by hand.');
     if (!st.exportGiven) lines.push('No export was given.');
-    else if (st.originalIncluded) lines.push('Original/ holds the export exactly as it was given. It holds everything, including anything left out.');
-    else lines.push('Keep your export file. It is not inside this folder because of its size. It holds everything, including anything left out.');
-    if (st.libraryMade) lines.push('Every kept message is word for word as in the export.');
+    else if (st.originalIncluded) lines.push(READ_ME_ORIGINAL[st.kind || 'one'] + ' It holds everything, including anything left out.');
+    else lines.push('Keep your export file. It is not inside this folder because of its size. It holds everything, including anything left out.' + (st.kind === 'both' ? ' Original/ holds the text you pasted, whole.' : ''));
+    if (st.libraryMade) lines.push('Every kept message is word for word as in ' + (st.kind === 'paste' ? 'the text you pasted.' : 'the export.'));
     lines.push('Made on ' + st.madeOn + ' with the Presence Architecture Kit, version ' + VERSION + '.');
     lines.push('Whose it is: ' + names.steward);
     lines.push('Who should have it later: ');
@@ -2299,14 +2868,12 @@
     // the Steward's Handbook always; Next volume.html with a Library
     addOnLines.push(HB.READ_ME_HANDBOOK);
     if (lib) addOnLines.push(HB.READ_ME_NEXT);
-    var givenTotal = 0;
     var givenList = loaded ? loaded.given : [];
     // the folder's own id, kept in kit-record.json from save to save; the walk page keeps its place under
     // it. A new folder's id comes from its export and the AI's name, so the same input still gives the same bytes.
     var folderId = typeof st.folderId === 'string' && /^[0-9a-f-]{36}$/.test(st.folderId) ? st.folderId
       : stableId(['folder', names.being].concat(givenList.map(function (g, gi) { return g.name + '\u0000' + g.size + '\u0000' + ((loaded && loaded.hashes && loaded.hashes[gi]) || (st.hashes && st.hashes[g.name]) || ''); })));
-    givenList.forEach(function (g) { givenTotal += g.size; });
-    var originalIncluded = !!loaded && givenTotal <= (st.largeLimit || LARGE_EXPORT_BYTES);
+    var originalIncluded = !!loaded && exportBytes(loaded) <= (st.largeLimit || LARGE_EXPORT_BYTES), pastedAt = pastedFiles(loaded);
     var sbh = st.savedByHand || {};
     var files = [];
     // the Read me is the first file, written last, from the files the folder holds
@@ -2340,8 +2907,8 @@
       made.nook = { files: [] };
       // the Console the person brought is held to the same limit as one made here, header counted
       var nookText = plan.nook.console ? (own ? own.text : cons.nook ? cons.nook[0].text : null) : null;
-      var nookOver = nookText !== null && nookText.length > nookConsoleLimit(nookText);
-      var nk = { console: nookText !== null && !nookOver, own: !!own, ownHeader: !!own && nookHasHeader(own.text), tooLong: nookOver ? nookConsoleLimit(nookText) : 0, library: plan.nook.library, tail: plan.nook.tail, lifeMap: plan.nook.lifeMap && !!forHomes.lifeMap, answer: plan.nook.answer && !!forHomes.answer, tailMessages: plan.tailMessages,
+      var nookOver = nookText !== null && nookConsoleOver(nookText);
+      var nk = { console: nookText !== null && !nookOver, own: !!own, ownHeader: !!own && nookHasHeader(own.text), tooLong: nookOver ? NOOK_CONSOLE_MAX : 0, library: plan.nook.library, tail: plan.nook.tail, lifeMap: plan.nook.lifeMap && !!forHomes.lifeMap, answer: plan.nook.answer && !!forHomes.answer, tailMessages: plan.tailMessages,
         writings: plan.nook.writings && docs.length ? plan.nook.writings : null, walk: plan.nook.walk, passport: !!forHomes.passport, further: plan.nook.further && further.length ? plan.nook.further : null };
       // the Tail and the Life Map are made from the Nook's own Library, so every locator matches
       // Chamber/library/
@@ -2401,10 +2968,10 @@
       putFurther('chatApp', 'Going further/', ck.further);
       if (ck.walk) { putWalk('chatApp', libVolumes, ck.console); putNext('chatApp', lib); }
     }
-    readMe.data = makeReadMe({ names: names, originalIncluded: originalIncluded, madeOn: madeOn,
+    readMe.data = makeReadMe({ names: names, kind: originalsKind(loaded), originalIncluded: originalIncluded, madeOn: madeOn,
       libraryMade: !!lib, exportGiven: !!loaded, savedByHand: !!(sbh.customInstructions || sbh.savedMemories),
       catalogParts: lib ? lib.catalogParts.length : 1, indexParts: lib ? lib.indexParts.length : 1,
-      // a home folder is named whenever it is saved, also when no conversations are chosen
+      // a home folder is named whenever it is saved, also when no conversations are selected
       movingIn: { homes: { nook: plan.nook.on, openWebUI: plan.openWebUI.on, chatApp: plan.chatApp.on,
         chatAppConsole: !!made.chatApp && made.chatApp.files.some(function (n) { return /^For a chat app\/(Console \((1500|5000)\)\.txt|Console\.md)$/.test(n) || n === HOME_FOLDERS.chatApp + OWN_CHAT_FILE; }) } },
       addOnLines: addOnLines, addOnLater: addOnLater, walk: walks ? W.READ_ME_LINE : null });
@@ -2416,8 +2983,9 @@
       var n = safeName(g.name.split(/[\\/]/).pop(), 'export'), base = n, i = 2;
       while (usedNames[pathKey(n)]) n = base + ' (' + (i++) + ')';
       usedNames[pathKey(n)] = true;
-      if (originalIncluded) files.push({ name: folder + '/Original/' + n, data: g.blob, compress: false });
-      return { name: g.name, size: g.size, sha256: (loaded.hashes && loaded.hashes[gi]) || (st.hashes && st.hashes[g.name]) || null, savedAs: originalIncluded ? 'Original/' + n : null };
+      var inside = originalIncluded || pastedAt[gi];
+      if (inside) files.push({ name: folder + '/Original/' + n, data: g.blob, compress: false });
+      return { name: g.name, size: g.size, sha256: (loaded.hashes && loaded.hashes[gi]) || (st.hashes && st.hashes[g.name]) || null, savedAs: inside ? 'Original/' + n : null };
     });
     var branches = {};
     if (loaded) {
@@ -2640,8 +3208,9 @@
   }
 
   var Core = {
-    VERSION: VERSION, RECORD_FORMAT: RECORD_FORMAT, LARGE_EXPORT_BYTES: LARGE_EXPORT_BYTES, BACKUP_LINE: BACKUP_LINE, BACKUP_HOMES: BACKUP_HOMES, backupLine: backupLine, VOLUME_SIZES: VOLUME_SIZES, CSP: CSP, ROOT_FORK: ROOT_FORK, SAVED_LOOK: SAVED_LOOK, SAVED_MARK: SAVED_MARK,
-    MSG_UNKNOWN: MSG_UNKNOWN, MSG_EMPTY_EXPORT: MSG_EMPTY_EXPORT,
+    VERSION: VERSION, RECORD_FORMAT: RECORD_FORMAT, LARGE_EXPORT_BYTES: LARGE_EXPORT_BYTES, BACKUP_LINE: BACKUP_LINE, BACKUP_HOMES: BACKUP_HOMES, backupLine: backupLine, pastedFiles: pastedFiles, exportBytes: exportBytes, originalsKind: originalsKind, VOLUME_SIZES: VOLUME_SIZES, CSP: CSP, ROOT_FORK: ROOT_FORK, SAVED_LOOK: SAVED_LOOK, SAVED_MARK: SAVED_MARK,
+    guessSpeakers: guessSpeakers, trimLines: trimLines, pastedChat: pastedChat, goodDay: goodDay,
+    MSG_UNKNOWN: MSG_UNKNOWN, MSG_CLAUDE_LINKS: MSG_CLAUDE_LINKS, MSG_CLAUDE_PART: MSG_CLAUDE_PART, MSG_GEMINI_DATES: MSG_GEMINI_DATES, MSG_GEMINI_NONE: MSG_GEMINI_NONE, MSG_GEMINI_JSON: MSG_GEMINI_JSON, NO_REPLY: NO_REPLY, htmlToMarkdown: htmlToMarkdown, geminiTime: geminiTime, MSG_EMPTY_EXPORT: MSG_EMPTY_EXPORT,
     ReadError: ReadError, crc32: crc32, Sha256: Sha256, sha256Bytes: sha256Bytes, sha256Blob: sha256Blob,
     looksLikeZip: looksLikeZip, readZipDirectory: readZipDirectory, zipEntryBytes: zipEntryBytes, makeZip: makeZip,
     detectFormat: detectFormat, recordShape: recordShape, parseChatGPT: parseChatGPT, parseOpenWebUI: parseOpenWebUI, loadExport: loadExport,
@@ -2653,7 +3222,7 @@
     messageSegments: messageSegments, segmentsText: segmentsText, embeddedBlocks: embeddedBlocks, blockLabel: blockLabel,
     makeLibrary: makeLibrary, countLibrary: countLibrary, splitParts: splitParts, joinParts: joinParts, makeTail: makeTail,
     makeOpenWebUI: makeOpenWebUI, libraryItems: libraryItems, makeNook: makeNook, movingInCounts: movingInCounts, cleanMovingIn: cleanMovingIn, tailCount: tailCount,
-    packagePlan: packagePlan, homeFilesFor: homeFilesFor, stepsText: stepsText, OWUI_TRIED: OWUI_TRIED, tooLongLine: tooLongLine, ownTooLongLine: ownTooLongLine, nookConsoleLimit: nookConsoleLimit, nookConsoleFile: nookConsoleFile, NOOK_READ_MAX: NOOK_READ_MAX, CHATGPT_WHERE: CHATGPT_WHERE, CHATGPT_PHONE: CHATGPT_PHONE, CHATGPT_SIZES: CHATGPT_SIZES, CHATGPT_REPLACES: CHATGPT_REPLACES, CHATGPT_NEW: CHATGPT_NEW, NOOK_OPEN_PATH: NOOK_OPEN_PATH, NOOK_HIDDEN: NOOK_HIDDEN, NOOK_LINUX: NOOK_LINUX, NOOK_NOT_RELEASED: NOOK_NOT_RELEASED, HOME_FOLDERS: HOME_FOLDERS, NOT_TRIED: NOT_TRIED, NOOK_HEADER: NOOK_HEADER,
+    packagePlan: packagePlan, homeFilesFor: homeFilesFor, stepsText: stepsText, OWUI_TRIED: OWUI_TRIED, tooLongLine: tooLongLine, ownTooLongLine: ownTooLongLine, NOOK_CONSOLE_MAX: NOOK_CONSOLE_MAX, nookConsoleOver: nookConsoleOver, nookConsoleFile: nookConsoleFile, NOOK_READ_MAX: NOOK_READ_MAX, CHATGPT_WHERE: CHATGPT_WHERE, CHATGPT_PHONE: CHATGPT_PHONE, CHATGPT_SIZES: CHATGPT_SIZES, CHATGPT_REPLACES: CHATGPT_REPLACES, CHATGPT_NEW: CHATGPT_NEW, NOOK_OPEN_PATH: NOOK_OPEN_PATH, NOOK_HIDDEN: NOOK_HIDDEN, NOOK_LINUX: NOOK_LINUX, NOOK_NOT_RELEASED: NOOK_NOT_RELEASED, HOME_FOLDERS: HOME_FOLDERS, NOT_TRIED: NOT_TRIED, NOOK_HEADER: NOOK_HEADER,
     chatContent: chatContent, TAIL_DEFAULT: TAIL_DEFAULT, TAIL_MIN: TAIL_MIN, TAIL_MAX: TAIL_MAX, listFacts: listFacts, modelCounts: modelCounts, groupsOf: groupsOf,
     groupLabel: groupLabel, matchesFilters: matchesFilters, NO_GROUP: NO_GROUP, makeBook: makeBook, makeReadMe: makeReadMe, folderFiles: folderFiles, saveFolder: saveFolder,
     readSavedFolder: readSavedFolder, readBack: readBack, restoreChoices: restoreChoices, givenNames: givenNames, sameOriginal: sameOriginal, recordedOrder: recordedOrder, addPartCut: addPartCut,

@@ -1204,7 +1204,7 @@
     beginEpoch: beginEpoch, setEpochWords: setEpochWords, bless: bless,
     BATCH_SIZES: BATCH_SIZES, BATCH_DEFAULT: BATCH_DEFAULT, GAP_DAYS: GAP_DAYS, KINDS: KINDS, kindLine: kindLine, CARRY_QUOTES: CARRY_QUOTES, firstDifference: firstDifference, PASSAGE_LIMIT: PASSAGE_LIMIT, SHEET_SHORT: SHEET_SHORT,
     BLESS_BUTTON: BLESS_BUTTON, COMPANY_LINE: COMPANY_LINE, CARRY_SPACING: CARRY_SPACING, CARRY_ELSEWHERE: CARRY_ELSEWHERE, RESULT_WORDS: RESULT_WORDS,
-    newState: newState, cleanSize: cleanSize, cleanGap: cleanGap, checkWord: checkWord, label: label,
+    newState: newState, cleanSize: cleanSize, cleanGap: cleanGap, checkWord: checkWord, randomInt: randomInt, label: label,
     clerkLibrary: clerkLibrary, planBatches: planBatches, planSummary: planSummary, passagesPer: passagesPer, makeBatches: makeBatches,
     batchText: batchText, batchLine: batchLine, batchFileName: batchFileName, instructions: instructions, epochInstructions: epochInstructions,
     parseReply: parseReply, parseEpochs: parseEpochs, checkContext: checkContext, checkMark: checkMark, checkReply: checkReply, checkAll: checkAll,

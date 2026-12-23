@@ -271,6 +271,6 @@ test('the Console\'s source note, the batch shown and a checklist tick are each 
   await saved(s);
   tick(s, s.get('ck-gpt'), true);
   await settle();
-  assert.equal(s.ui.unsavedLine(), 'Not in a saved folder: the ticks. Opening the new file replaces it.');
+  assert.equal(s.ui.unsavedLine(), 'Not in a saved folder: the checklist. Opening the new file replaces it.');
   assert.ok(cardsGone(s), 'a checklist tick');
 });
