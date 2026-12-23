@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var LARGE_EXPORT_BYTES = 300 * 1024 * 1024;
   // the format of kit-record.json, apart from the tool's version: a later tool can tell records apart
   var RECORD_FORMAT = 1;

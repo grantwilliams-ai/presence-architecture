@@ -732,6 +732,9 @@ async function main() {
     await send('browsingContext.navigate', { context: ctx, url: PAGE, wait: 'complete' });
     await ev('document.getElementById("try-example").click()');
     check('Try an example opens the made-up example', await waitFor('window.PresencePage.state.loaded && window.PresencePage.state.loaded.conversations.length === 1 && !document.getElementById("example-bar").hidden'));
+    const exSeen = `(() => { const r = (i) => document.getElementById(i).getBoundingClientRect(); return !document.getElementById('intro').offsetParent && !document.getElementById('try-example').offsetParent && window.scrollY === 0 && r('example-bar').top >= 0 && r('to-library').bottom <= window.innerHeight; })()`;
+    await sleep(200);
+    check('the example takes the place of the opening card: its bar and what was found are in view, with no Try an example left to press', await ev(exSeen));
     check('the example says it is made up', await ev('document.getElementById("example-bar").innerText.includes("This is a made-up example. Nothing here is saved unless you save it.")'));
     await shot('08-example-report');
     await ev('document.getElementById("to-library").click()');
@@ -835,7 +838,7 @@ async function main() {
     } else check('the saved folder holds Going further/, the handbook and Next volume.html', false, 'no download');
     await ev('document.getElementById("example-close").click()');
     await sleep(300);
-    const closed = JSON.parse(await ev('JSON.stringify({loaded: !!window.PresencePage.state.loaded, example: !!window.PresencePage.state.example, bar: document.getElementById("example-bar").hidden, report: document.getElementById("report").hidden, save: !document.getElementById("step-save").hidden, cuts: Object.keys(window.PresencePage.state.cuts).length, choices: Object.keys(window.PresencePage.state.choices).length, chosen: Object.keys(window.PresencePage.state.chosen).length, list: document.querySelectorAll("#conv-list li").length, being: document.getElementById("being-name").value, lib: document.getElementById("library-result").textContent, gf: window.PresenceFurther.hasAnything(window.PresencePage.state.further)})'));
+    const closed = JSON.parse(await ev('JSON.stringify({loaded: !!window.PresencePage.state.loaded, example: !!window.PresencePage.state.example, bar: document.getElementById("example-bar").hidden && !!document.getElementById("try-example").offsetParent, report: document.getElementById("report").hidden, save: !document.getElementById("step-save").hidden, cuts: Object.keys(window.PresencePage.state.cuts).length, choices: Object.keys(window.PresencePage.state.choices).length, chosen: Object.keys(window.PresencePage.state.chosen).length, list: document.querySelectorAll("#conv-list li").length, being: document.getElementById("being-name").value, lib: document.getElementById("library-result").textContent, gf: window.PresenceFurther.hasAnything(window.PresencePage.state.further)})'));
     check('Close the example returns to the first screen with nothing left behind', !closed.loaded && !closed.example && closed.bar && closed.report && closed.save && !closed.cuts && !closed.choices && !closed.chosen && !closed.list && closed.being === '' && !closed.lib && !closed.gf, JSON.stringify(closed));
 
     // coming back: the folder saved from the example's Going further opens with its choices, replies, documents and checks

@@ -755,10 +755,13 @@ async function main() {
       check(`layout ${sch} ${w} reader: no overlap, nothing cut off`, !rf.faults.length, rf.faults.slice(0, 8).join(' | '));
       await shot('dialog-reader');
       await key('Escape');
-      await click('#go-save', 'Your chats');
+      // the guide opens from the first screen, which comes back when the example is closed
+      await click('#example-close', 'Close the example');
       await click('#open-guide', 'How to get my chat file');
       await shot('dialog-guide');
       await key('Escape');
+      await click('#try-example', 'Try an example');
+      await waitFor('window.PresencePage.state.example && !document.getElementById("report").hidden');
 
       // the sticky example bar: does it ever cover the control that has focus? Tab forward through the Console, then back
       await click('#go-console', 'The Console');
@@ -849,11 +852,7 @@ async function main() {
           if (after.step !== before.step) { await ev(`window.PresencePage.goStep(${JSON.stringify(name)})`); await sleep(200); }
         }
       }
-      // by design: Try an example stays on screen while the example is open and does nothing then
-      const known = idle.filter((x) => /^save: Try an example \(#try-example\)/.test(x));
-      if (known.length) note('Try an example does nothing while the example is open (left for a decision)', known.join(' | '));
-      const idleNew = idle.filter((x) => !known.includes(x));
-      check('every visible button and fold on each screen does something when clicked (the example)', !idleNew.length, idleNew.join(' | '));
+      check('every visible button and fold on each screen does something when clicked (the example)', !idle.length, idle.join(' | '));
       check('Chromium: no errors in the console while every button was pressed', !consoleErrors.length, consoleErrors.join(' | '));
       consoleErrors.length = 0;
     }

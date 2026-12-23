@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Presence Architecture Kit 2.1.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
+<!-- Presence Architecture Kit 2.1.1. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
 <!--
 MIT License
 
@@ -722,7 +722,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
 
   <!-- ============================== Save -->
   <section id="step-save" aria-labelledby="h-save">
-    <div class="card intro">
+    <div class="card intro" id="intro">
       <div class="hero">
       <div class="hero-text">
       <h2 id="h-save">A Library of your conversations</h2>
@@ -1196,7 +1196,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
 </main>
 <footer class="wrap kit-about" aria-labelledby="h-about">
   <h2 id="h-about">About</h2>
-  <p><span id="about-version">Presence Architecture Kit, Version 2.1.0.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
+  <p><span id="about-version">Presence Architecture Kit, Version 2.1.1.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
   <p>The latest version is at <a href="https://sovereignsteward.ai/kit/" target="_blank" rel="noopener noreferrer">sovereignsteward.ai/kit</a>.</p>
   <p>Code: MIT License. Writing (the Steward's Handbook, the six prompts, the Guide, and the wording of the Console and Passport the tool writes): Creative Commons Attribution 4.0 (CC BY 4.0). What you make with the tool is yours.</p>
 </footer>
@@ -1610,7 +1610,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
 (function (root) {
   'use strict';
 
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var LARGE_EXPORT_BYTES = 300 * 1024 * 1024;
   // the format of kit-record.json, apart from the tool's version: a later tool can tell records apart
   var RECORD_FORMAT = 1;
@@ -8968,7 +8968,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
       return false;
     }
     if (fromExample) {
-      S.example = null; $('example-bar').hidden = true;
+      S.example = null; showExampleBar(false);
       $('ta-ci').value = own.ci; $('ta-mem').value = own.mem; $('paste-note').textContent = own.pasteNote || '';
       document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = !!own.checklist[b.getAttribute('data-key')]; });
       setNames(own.being, own.steward);
@@ -9219,7 +9219,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
       }
     }
     // the screen changes only after every question is answered
-    if (S.example) { S.example = null; $('example-bar').hidden = true; }
+    if (S.example) { S.example = null; showExampleBar(false); }
     clearReceipts();
     // everything the folder holds replaces what was on screen, empty included; but only once the folder's own
     // export has been read, so a folder whose export will not read never mixes with the one still open
@@ -9578,6 +9578,10 @@ hr { border: 0; border-top: 1px solid var(--line); }
   /* ------------------------------------------------------------ the example */
 
   /* atTop: opened from the address, the page stays at its top instead of going to What was found */
+  /* While the example is open it takes the place of the first screen's opening card, so opening it is seen to do
+     something, and no button there is left with nothing to do. Close the example brings the card back. */
+  function showExampleBar(on) { $('example-bar').hidden = !on; $('intro').hidden = on; }
+
   async function openExample(atTop) {
     if (S.example) return;
     var keep = {};
@@ -9602,15 +9606,14 @@ hr { border: 0; border-top: 1px solid var(--line); }
     document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = false; });
     var ex = window.PresenceExample;
     $('example-text').textContent = ex.BANNER;
-    $('example-bar').hidden = false;
+    showExampleBar(true);
     var f = new File([ex.exportJson()], ex.FILE_NAME, { type: 'application/json' });
     // a saved folder waiting for its export is set aside with the rest, and waits again after Close
     S.pendingRestore = null;
     S.loadingExample = true;
     try { await loadFiles([f]); } finally { S.loadingExample = false; }
-    var rep = $('report');
-    if (atTop === true) window.scrollTo(0, 0);
-    else if (rep.scrollIntoView) rep.scrollIntoView({ block: 'start' });
+    window.scrollTo(0, 0);
+    if (atTop !== true && lostFocus()) focusFirst(['to-library']); // the button pressed is gone with its card
   }
 
   function closeExample() {
@@ -9628,7 +9631,7 @@ hr { border: 0; border-top: 1px solid var(--line); }
     var r = document.querySelector('input[name=vsize][value="' + (ex.form.size || '30000') + '"]');
     if (r) r.checked = true;
     $('load-status').textContent = ex.form.status;
-    $('example-bar').hidden = true;
+    showExampleBar(false);
     $('save-status').textContent = ''; $('save-status-early').textContent = '';
     clearReceipts();
     showAlert('');

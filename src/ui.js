@@ -684,7 +684,7 @@
       return false;
     }
     if (fromExample) {
-      S.example = null; $('example-bar').hidden = true;
+      S.example = null; showExampleBar(false);
       $('ta-ci').value = own.ci; $('ta-mem').value = own.mem; $('paste-note').textContent = own.pasteNote || '';
       document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = !!own.checklist[b.getAttribute('data-key')]; });
       setNames(own.being, own.steward);
@@ -935,7 +935,7 @@
       }
     }
     // the screen changes only after every question is answered
-    if (S.example) { S.example = null; $('example-bar').hidden = true; }
+    if (S.example) { S.example = null; showExampleBar(false); }
     clearReceipts();
     // everything the folder holds replaces what was on screen, empty included; but only once the folder's own
     // export has been read, so a folder whose export will not read never mixes with the one still open
@@ -1294,6 +1294,10 @@
   /* ------------------------------------------------------------ the example */
 
   /* atTop: opened from the address, the page stays at its top instead of going to What was found */
+  /* While the example is open it takes the place of the first screen's opening card, so opening it is seen to do
+     something, and no button there is left with nothing to do. Close the example brings the card back. */
+  function showExampleBar(on) { $('example-bar').hidden = !on; $('intro').hidden = on; }
+
   async function openExample(atTop) {
     if (S.example) return;
     var keep = {};
@@ -1318,15 +1322,14 @@
     document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = false; });
     var ex = window.PresenceExample;
     $('example-text').textContent = ex.BANNER;
-    $('example-bar').hidden = false;
+    showExampleBar(true);
     var f = new File([ex.exportJson()], ex.FILE_NAME, { type: 'application/json' });
     // a saved folder waiting for its export is set aside with the rest, and waits again after Close
     S.pendingRestore = null;
     S.loadingExample = true;
     try { await loadFiles([f]); } finally { S.loadingExample = false; }
-    var rep = $('report');
-    if (atTop === true) window.scrollTo(0, 0);
-    else if (rep.scrollIntoView) rep.scrollIntoView({ block: 'start' });
+    window.scrollTo(0, 0);
+    if (atTop !== true && lostFocus()) focusFirst(['to-library']); // the button pressed is gone with its card
   }
 
   function closeExample() {
@@ -1344,7 +1347,7 @@
     var r = document.querySelector('input[name=vsize][value="' + (ex.form.size || '30000') + '"]');
     if (r) r.checked = true;
     $('load-status').textContent = ex.form.status;
-    $('example-bar').hidden = true;
+    showExampleBar(false);
     $('save-status').textContent = ''; $('save-status-early').textContent = '';
     clearReceipts();
     showAlert('');

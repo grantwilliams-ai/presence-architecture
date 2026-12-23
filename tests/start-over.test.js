@@ -50,6 +50,17 @@ test('Start over asks first, naming what is in no saved folder; Keep what I have
   assert.equal(s.S.loaded.given.length, 1);
 });
 
+test('the example takes the place of the opening card, and Close or a file of one\'s own brings the card back', async () => {
+  const s = screen();
+  await s.ui.openExample();
+  assert.equal(s.get('intro').hidden, true);
+  s.ui.closeExample();
+  assert.equal(s.get('intro').hidden, false);
+  await s.ui.openExample();
+  await s.ui.loadFiles([await file('claude-export')]);
+  assert.deepEqual([s.S.example, s.get('intro').hidden, s.get('example-bar').hidden], [null, false, true]);
+});
+
 test('the page is dark whatever the computer is set to', () => {
   assert.match(PAGE, /<html lang="en" data-theme="dark">/);
   assert.doesNotMatch(CSS, /prefers-color-scheme/);
