@@ -193,6 +193,8 @@ async function main() {
     if (h.missing) { check('click: ' + (what || sel) + ' is on the page', false, 'not found'); return false; }
     if (!h.ok) { await sleep(150); h = await hitInfo(sel); }
     if (!h.ok || !h.w) { check('click: ' + (what || sel) + ' can be clicked (nothing covers it)', false, JSON.stringify(h)); return false; }
+    // the scroll is drawn before the mouse goes down: on a busy computer a click sent sooner can land where the element was
+    await ev('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
     await P('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await P('Input.dispatchMouseEvent', { type: 'mousePressed', x: h.x, y: h.y, button: 'left', clickCount: 1 });
     await P('Input.dispatchMouseEvent', { type: 'mouseReleased', x: h.x, y: h.y, button: 'left', clickCount: 1 });
