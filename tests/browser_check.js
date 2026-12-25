@@ -110,7 +110,7 @@ async function main() {
         let n;
         while ((n = w.nextNode())) {
           const p = n.parentElement;
-          if (!p || p.closest('script,style,[hidden]') || p.closest('dialog:not([open])')) continue;
+          if (!p || p.closest('script,style,[hidden],#language,#ai-language') || p.closest('dialog:not([open])')) continue;
           const t = n.textContent.replace(/\\s+/g, ' ').trim();
           if (t) out.push(t);
         }
@@ -159,6 +159,8 @@ async function main() {
           for (const d of data) if (rest.includes(d)) rest = rest.split(d).join(' ');
           if (filesFirst === 'data') rest = rest.replace(/[\w.()-]+\.(zip|json|md|txt|html)\b/g, ' ');
           for (const w of wordList) if (rest.includes(w)) rest = rest.split(w).join(' ');
+          // the words that join a list, and months in words, are the page's dictionary's and the browser's own (src/words.js)
+          rest = rest.replace(/\bLife Map\.md\b|\b(and|January|February|March|April|May|June|July|August|September|October|November|December)\b/g, ' ');
           // a file name whose stem was data (Juniper.zip) leaves its bare extension, taken out too
           return rest.replace(/[\w.()-]*\.(zip|json|md|txt|html)\b/g, ' ').replace(/UTC[+-]\d\d:\d\d/g, ' ').replace(/\b[MCV]\d{3,4}\b/g, ' ').replace(/[^A-Za-z]+/g, ' ').trim();
         };
@@ -293,12 +295,12 @@ async function main() {
     // the first screen: five controls, reached by keyboard in order
     await send('input.performActions', { context: ctx, actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }] }] });
     const tabs = [];
-    for (let i = 0; i < 12; i++) {
-      tabs.push(await ev('(() => { const a = document.activeElement; return a.id + ":" + (a.labels && a.labels[0] ? a.labels[0].textContent.trim() : a.textContent.trim()); })()'));
+    for (let i = 0; i < 13; i++) {
+      tabs.push(await ev('(() => { const a = document.activeElement; return a.id + ":" + (a.id === "language" ? a.getAttribute("aria-label") : a.labels && a.labels[0] ? a.labels[0].textContent.trim() : a.textContent.trim()); })()'));
       await send('input.performActions', { context: ctx, actions: [{ type: 'key', id: 'k', actions: [{ type: 'keyDown', value: '\uE004' }, { type: 'keyUp', value: '\uE004' }] }] });
     }
     // the Light switch comes first, in the header's top line
-    const wantTabs = ['theme-switch:' + (SCHEME === 'dark' ? 'Light' : 'Dark'), 'go-save:1 Your chats', 'go-library:2 The Library', 'go-console:3 The Console', 'go-moving:4 Moving in', 'go-further:Going further (optional)', 'go-other:Other things to save', 'pick-export:Choose my chat file', 'try-example:Try an example', 'paste-chat:Paste a chat', 'open-guide:How to get my chat file', 'pick-saved:Open a ZIP this page saved'];
+    const wantTabs = ['language:Language', 'theme-switch:' + (SCHEME === 'dark' ? 'Light' : 'Dark'), 'go-save:1 Your chats', 'go-library:2 The Library', 'go-console:3 The Console', 'go-moving:4 Moving in', 'go-further:Going further (optional)', 'go-other:Other things to save', 'pick-export:Choose my chat file', 'try-example:Try an example', 'paste-chat:Paste a chat', 'open-guide:How to get my chat file', 'pick-saved:Open a ZIP this page saved'];
     check('the first screen: five controls, reached by keyboard in order', JSON.stringify(tabs) === JSON.stringify(wantTabs), tabs.join(' | '));
     await collect('first screen');
 
@@ -692,7 +694,7 @@ async function main() {
       check('the Nook\'s Chamber/Tail.md holds 12 messages with their locators; no loose Tail.md', (tailMd.match(/^Locator: V\d+ C\d+ M\d+ id:/gm) || []).length === 12 && /- Messages: 12, /.test(tailMd) && !names.includes('Sol/Tail.md'));
       const owJson = JSON.parse(execFileSync('unzip', ['-p', zipPath, 'Sol/For Open WebUI/conversations-for-open-webui.json'], { encoding: 'utf8' }));
       const owSteps = execFileSync('unzip', ['-p', zipPath, 'Sol/For Open WebUI/Steps.txt'], { encoding: 'utf8' });
-      check('For Open WebUI/ holds the chats and its Steps.txt', Array.isArray(owJson) && owJson.length > 0 && owJson.every((c) => c.chat.history.messages[c.chat.history.currentId]) && owSteps.endsWith('\nChecked in Open WebUI 0.12.5 (December 2026). App menus can change over time; if a step does not match your screen, stop there and nothing is lost.\n\n' + WALK.stepsLine('Sol') + '\n') && owSteps.includes('Import Chats') && !names.includes('Sol/For Open WebUI/System prompt.txt'), owJson.length + ' chats');
+      check('For Open WebUI/ holds the chats and its Steps.txt', Array.isArray(owJson) && owJson.length > 0 && owJson.every((c) => c.chat.history.messages[c.chat.history.currentId]) && owSteps.endsWith('\nChecked in Open WebUI 0.14.3 (December 2026). App menus can change over time; if a step does not match your screen, stop there and nothing is lost.\n\n' + WALK.stepsLine('Sol') + '\n') && owSteps.includes('Import Chats') && !names.includes('Sol/For Open WebUI/System prompt.txt'), owJson.length + ' chats');
       const nookNames = names.filter((n) => n.startsWith('Sol/For the Nook/Chamber/library/'));
       const nookBig = nookNames.filter((n) => execFileSync('unzip', ['-p', zipPath, n], { encoding: 'utf8' }).length > 30000);
       check('the Nook folder is there, every file at most 30,000 characters; no console.md without a Console', nookNames.length > 2 && names.includes('Sol/For the Nook/Steps.txt') && !names.includes('Sol/For the Nook/memory/console.md') && !nookBig.length, nookNames.length + ' files');

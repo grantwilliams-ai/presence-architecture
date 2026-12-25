@@ -40,6 +40,7 @@
     folderId: null      // the saved folder's own id, kept from save to save (kit-record.json)
   };
   var LM = window.PresenceLifeMap;
+  var W = window.PresenceWords, tr = W.tr, trn = W.trn;
   var CON = window.PresenceConsole;
   var GF = window.PresenceFurther;
   S.further = GF.newState();
@@ -83,15 +84,16 @@
     return e;
   }
   function fmtBytes(n) {
-    if (n < 1024) return C.fmtNum(n) + ' bytes';
-    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-    if (n < 1024 * 1024 * 1024) return (n / 1048576).toFixed(1) + ' MB';
-    return (n / 1073741824).toFixed(2) + ' GB';
+    if (n < 1024) return trn(n, '{N} bytes', '{N} bytes');
+    if (n < 1024 * 1024) return tr('{N} KB', { N: W.dec(n / 1024, 1) });
+    if (n < 1024 * 1024 * 1024) return tr('{N} MB', { N: W.dec(n / 1048576, 1) });
+    return tr('{N} GB', { N: W.dec(n / 1073741824, 2) });
   }
   function plural(n, one, many) { return C.fmtNum(n) + ' ' + (n === 1 ? one : many); }
   // with no name given, the page says "your AI"; at the start of a label or heading, "Your AI"
-  var NO_NAME_START = 'Your AI';
-  function atStart(name) { return name === 'your AI' ? NO_NAME_START : name; }
+  var NO_NAME = tr('your AI'), NO_NAME_START = tr('Your AI');
+  function atStart(name) { return name === NO_NAME || name === 'your AI' ? NO_NAME_START : name; }
+  function quoted(t) { return tr('"{TITLE}"', { TITLE: t.length > 50 ? t.slice(0, 49) + '...' : t }, 'a chat\'s title in quotation marks'); }
   function mNum(n) { return 'M' + String(n).padStart(4, '0'); }
 
   /* Focus a rebuild or a hidden part would lose. seen: on the page and shown. lostFocus: nothing seen has
@@ -110,13 +112,15 @@
   function showAlert(msg, calm) { var a = $('alert'); $('alert-text').textContent = msg; a.hidden = !msg; a.className = 'alert' + (calm ? ' calm' : ''); if (msg && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); }
   /* A file that could not be read while another is open: what is true for the steward comes first. */
   function notReadLine(name, why) {
-    return S.loaded ? S.loadedName + ' is still open. Nothing was lost. ' + name + ' could not be read as a chat file: ' + why + '.' : name + ' could not be read. ' + why + '.';
+    return S.loaded ? W.gather([stillOpen(), tr('{FILE} could not be read as a chat file: {WHY}.', { FILE: name, WHY: why })]) : tr('{FILE} could not be read. {WHY}.', { FILE: name, WHY: why });
   }
+  function stillOpen() { return tr('{FILE} is still open. Nothing was lost.', { FILE: S.loadedName }); }
+  function notChanged() { return S.loadedName ? tr('{FILE} is still open. Nothing was changed.', { FILE: S.loadedName }) : tr('Nothing was changed.'); }
   function plainError(e) {
     if (e && e.plain) return e.message;
-    if (e && e.name === 'NotReadableError') return 'This file could not be opened';
+    if (e && e.name === 'NotReadableError') return tr('This file could not be opened');
     console.error(e);
-    return 'Something went wrong while reading this file';
+    return tr('Something went wrong while reading this file');
   }
 
   function names() {
@@ -127,7 +131,15 @@
     $('being-name').value = being || ''; $('steward-name').value = steward || '';
     $('con-being-name').value = $('being-name').value; $('con-steward-name').value = $('steward-name').value;
   }
-  function fileList(files) { return Array.prototype.map.call(files, function (f) { return f.name; }).join(', '); }
+  /* The language of what the AI reads: the Console, the Passport and the prompts. A new start takes the page's own; a saved
+     folder keeps its own (one saved before there was a choice: English). A language this page does not hold is English. */
+  function setAiLanguage(code) {
+    var L = window.PresenceLanguages, now = L && L.all.indexOf(code) >= 0 ? code : 'en';
+    if (S.aiLanguage !== now) { W.paper.use(now === 'en' ? {} : L.pack(now)); S.aiLanguage = now; }
+    if (L) $('ai-language').value = now;
+  }
+  function pageLanguage() { return window.PresenceLanguages ? window.PresenceLanguages.code : 'en'; }
+  function fileList(files) { return W.commas(Array.prototype.map.call(files, function (f) { return f.name; })); }
 
   /* ------------------------------------------------------------ steps */
 
@@ -178,17 +190,17 @@
   /* What is open, with the way back to an empty page. The example has a bar and a Close of its own. */
   function syncOpenBar() {
     var on = !S.example && !!(S.loaded || S.pendingRestore), files = S.loaded && on ? exportNames() : [], pasted = S.loaded && on ? S.loaded.given.length - files.length : 0, what = [];
-    if (files.length) what.push(files.length > 1 ? plural(files.length, 'file', 'files') : files[0]);
-    if (pasted) what.push(plural(pasted, 'pasted chat', 'pasted chats'));
+    if (files.length) what.push(files.length > 1 ? trn(files.length, '{N} file', '{N} files') : files[0]);
+    if (pasted) what.push(trn(pasted, '{N} pasted chat', '{N} pasted chats'));
     $('open-bar').hidden = !on;
-    $('open-text').textContent = !on ? '' : what.length ? 'Open now: ' + listAnd(what) : 'A saved folder is waiting for its export.';
+    $('open-text').textContent = !on ? '' : what.length ? tr('Open now: {LIST}', { LIST: W.list(what) }) : tr('A saved folder is waiting for its export.');
   }
   var leaving = false; // the person has said yes to starting over: the browser need not ask again
   /* Everything on the page is let go, and the page opens again as new. Nothing in a saved folder changes. */
   async function startOver() {
-    var u = unsavedParts(), parts = u.parts.concat(u.notes ? ['the pasted notes'] : []);
-    if (P && (P.messages || $('paste-text').value.trim())) parts.push('a chat not added yet');
-    if (!(await askReplace('Start over', parts.length ? 'Not in a saved folder: ' + listAnd(parts) + '. Starting over clears ' + (parts.length === 1 ? 'it' : 'them') + '.' : ''))) return false;
+    var u = unsavedParts(), parts = u.parts.concat(u.notes ? [tr('the pasted notes')] : []);
+    if (P && (P.messages || $('paste-text').value.trim())) parts.push(tr('a chat not added yet'));
+    if (!(await askReplace(tr('Start over'), parts.length ? trn(parts.length, 'Not in a saved folder: {LIST}. Starting over clears it.', 'Not in a saved folder: {LIST}. Starting over clears them.', { LIST: W.list(parts) }) : ''))) return false;
     leaving = true;
     window.location.replace(String(window.location.href).split('#')[0]);
     return true;
@@ -198,13 +210,13 @@
      Going further is optional and unnumbered, after Moving in: the numbered path is Save, The Library,
      The Console, Moving in. */
   var STEPS_ORDER = ['save', 'library', 'console', 'moving'], stepCur = 'save';
-  var STEP_OF = 'Step {N} of 4: {NAME}';
+  var STEP_OF = tr('Step {N} of 4: {NAME}');
   function stepName(k) { var b = $('go-' + k), t = b && b.lastChild; return String(t && t.nodeType === 3 ? t.nodeValue : (b && b.textContent) || '').trim(); }
   function stepsNow() {
     var t = $('steps-now-text');
     if (!t) return;
     var cur = stepCur, i = STEPS_ORDER.indexOf(cur);
-    t.textContent = i < 0 ? stepName(cur) : STEP_OF.replace('{N}', function () { return String(i + 1); }).replace('{NAME}', function () { return stepName(cur); });
+    t.textContent = i < 0 ? stepName(cur) : W.fill(STEP_OF, { N: i + 1, NAME: stepName(cur) });
   }
   function stepsOpen(open) {
     var nav = $('steps-now').parentNode;
@@ -214,8 +226,8 @@
 
   /* Dark until the switch is pressed; the choice is kept where storage allows. */
   var THEME_KEY = 'presence-kit-theme';
-  var THEME_LABEL = { dark: 'Light', light: 'Dark' };
-  var THEME_NAME = { dark: 'Switch to the light look', light: 'Switch to the dark look' };
+  var THEME_LABEL = { dark: tr('Light', null, 'button: switch to the light look'), light: tr('Dark', null, 'button: switch to the dark look') };
+  var THEME_NAME = { dark: tr('Switch to the light look'), light: tr('Switch to the dark look') };
   function themeNow() {
     var r = document.documentElement, t = r && r.getAttribute && r.getAttribute('data-theme');
     return t === 'light' ? 'light' : 'dark';
@@ -236,23 +248,25 @@
   var HOME_IDS = { nook: 'mi-home-nook', openWebUI: 'mi-home-owui', chatApp: 'mi-home-chat' };
   var CON_HOME = { nook: 'nook', openWebUI: 'openwebui', chatApp: 'chatapp' };
   // the cards' and the done card's headings; the folders on disk keep their names
-  var HOME_TITLES = { nook: 'For the Nook', openWebUI: 'For Open WebUI', chatApp: 'For ChatGPT or another chat app' };
-  var HOME_NAMES = { nook: 'the Nook', openWebUI: 'Open WebUI', chatApp: 'ChatGPT or another chat app' };
-  // Moving in with a Console written elsewhere; the walk page on the done card; the Tail when there are fewer
-  // messages than asked for
-  var OWN_CARD = 'the Console you already have, as you gave it';
-  var OWN_SAYS = 'The Console you already have.';
-  var OWN_SAYS_5000 = 'It is longer than 1,500 characters, so it is for the paid plans only.';
-  var OWN_SAYS_OVER = 'It is longer than 5,000 characters, so it does not fit ChatGPT\'s box. It is saved anyway.';
-  var WALK_DONE = '{FOLDER}Walk.html: prompts for the first evening with {AI}, then for reading the saved conversations together, one volume at a time.';
-  var TAIL_FEWER = 'All {N} messages: there are fewer than {ASKED}.';
+  var HOME_TITLES = { nook: tr('For the Nook'), openWebUI: tr('For Open WebUI'), chatApp: tr('For ChatGPT or another chat app') };
+  var SHOW_STEPS = { nook: tr('Show the steps for the Nook'), openWebUI: tr('Show the steps for Open WebUI'), chatApp: tr('Show the steps for ChatGPT or another chat app') };
+  var HIDE_STEPS = { nook: tr('Hide the steps for the Nook'), openWebUI: tr('Hide the steps for Open WebUI'), chatApp: tr('Hide the steps for ChatGPT or another chat app') };
+  // Moving in with a Console written elsewhere; the walk page on the done card
+  var OWN_SAYS = tr('The Console you already have.');
+  var OWN_SAYS_5000 = tr('It is longer than 1,500 characters, so it is for the paid plans only.');
+  var OWN_SAYS_OVER = tr('It is longer than 5,000 characters, so it does not fit ChatGPT\'s box. It is saved anyway.');
+  var WALK_DONE = tr('{FOLDER}Walk.html: prompts for the first evening with {AI}, then for reading the saved conversations together, one volume at a time.');
+  var NO_CONSOLE = tr('No Console yet. The folder is made without it, and its steps say so.');
   // what is true after a save: the name asked for, and what a browser does when that name is taken
   // where the ZIP usually is, and which one to keep when there are two
   // the download has started; the person finds the ZIP and opens it before closing the page
-  var SAVED_AS = 'Download started: {ZIP} ({SIZE}), usually in your Downloads folder. If a file of that name was already there, the browser adds a number to the new one\'s name. Keep the newest one: this one. Find the ZIP and open it before you close this page.';
-  var SAVED_AS_INSIDE = 'Download started: {ZIP}, usually in your Downloads folder. If a file of that name was already there, the browser adds a number to the new one\'s name. Keep the newest one: this one. Find the ZIP and open it before you close this page. Inside it, in {FOLDER}/:';
-  var SAVED_START = 'Download started: ';
-  function savedAs(t, f, size) { return t.replace('{ZIP}', function () { return f.zipName; }).replace('{SIZE}', function () { return size || ''; }).replace('{FOLDER}', function () { return f.folder; }); }
+  var SAVED_AS = tr('Download started: {ZIP} ({SIZE}), usually in your Downloads folder. If a file of that name was already there, the browser adds a number to the new one\'s name. Keep the newest one: this one. Find the ZIP and open it before you close this page.');
+  var SAVED_AS_INSIDE = tr('Download started: {ZIP}, usually in your Downloads folder. If a file of that name was already there, the browser adds a number to the new one\'s name. Keep the newest one: this one. Find the ZIP and open it before you close this page. Inside it, in {FOLDER}/:');
+  // these lines are looked for on the screen again (clearReceipts): by the words before the first name, or, in a language
+  // that puts a name first, by the very lines shown
+  var SAVED_START = SAVED_AS.split('{')[0], savedLines = [];
+  function savedAs(t, f, size) { var line = W.fill(t, { ZIP: f.zipName, SIZE: size || '', FOLDER: f.folder }); savedLines.push(line); return line; }
+  function isSavedLine(text) { return SAVED_START ? text.indexOf(SAVED_START) === 0 : savedLines.some(function (l) { return text.indexOf(l) === 0; }); }
 
   function syncMovingControls() {
     var mi = S.movingIn;
@@ -312,7 +326,7 @@
     syncMovingControls();
     if (!made) return;
     var ai = $('being-name').value.trim();
-    $('mi-homes-legend').textContent = 'Where will you talk with ' + (ai || 'your AI') + '?';
+    $('mi-homes-legend').textContent = tr('Where will you talk with {AI}?', { AI: ai || NO_NAME });
     var o = libOptions();
     if (!S.movingCounts) S.movingCounts = C.movingInCounts(S.library, S.loaded.conversations, o);
     var n = S.movingCounts, tz = S.library.timeZone, mi = S.movingIn, has = hasNow();
@@ -328,51 +342,52 @@
         if (!r.missing) sizes[h] = r.made.sizes;
       });
     }
-    function conLine(h, text) { return sizes[h] ? text(sizes[h]) : 'No Console yet. The folder is made without it, and its steps say so.'; }
+    function conLine(h, text) { return sizes[h] ? text(sizes[h]) : NO_CONSOLE; }
     // a Console written elsewhere: one file for each home, kept as given, saved whatever its length, except
     // in the Nook, whose box holds at most C.NOOK_CONSOLE_MAX characters of it
     if (own !== null) ['nook', 'openWebUI', 'chatApp'].forEach(function (h) { sizes[h] = 'own'; });
-    function ownLine(file) { return file + ': ' + OWN_CARD + ', ' + plural(own, 'character', 'characters') + '.'; }
+    function ownLine(file) { return trn(own, '{FILE}: the Console you already have, as you gave it, {N} character.', '{FILE}: the Console you already have, as you gave it, {N} characters.', { FILE: file }); }
+    function withCount(file, z) { return trn(z.count, '{FILE} ({N} character)', '{FILE} ({N} characters)', { FILE: file }); }
+    function madeLine(file, z) { return trn(z.count, '{FILE}: the Console, {N} character.', '{FILE}: the Console, {N} characters.', { FILE: file }); }
     function fits(z, file, words) { return z.count > z.limit ? C.tooLongLine(file, z.limit) : words; }
     function nookFits(text, file, words, line) { return C.nookConsoleOver(text) ? line(file, C.NOOK_CONSOLE_MAX) : words; }
-    $('mi-nook-console').textContent = conLine('nook', function (z) { return z === 'own' ? nookFits(S.console.own.text, 'memory/console.md', ownLine('memory/console.md'), C.ownTooLongLine) : nookFits(z[0].text, 'memory/console.md', 'memory/console.md: the Console, ' + plural(z[0].count, 'character', 'characters') + '.', C.tooLongLine); });
-    $('mi-owui-console').textContent = conLine('openWebUI', function (z) { return z === 'own' ? ownLine('System prompt.txt') : fits(z[0], 'System prompt.txt', 'System prompt.txt: the Console, ' + plural(z[0].count, 'character', 'characters') + '.'); });
+    $('mi-nook-console').textContent = conLine('nook', function (z) { return z === 'own' ? nookFits(S.console.own.text, 'memory/console.md', ownLine('memory/console.md'), C.ownTooLongLine) : nookFits(z[0].text, 'memory/console.md', madeLine('memory/console.md', z[0]), C.tooLongLine); });
+    $('mi-owui-console').textContent = conLine('openWebUI', function (z) { return z === 'own' ? ownLine('System prompt.txt') : fits(z[0], 'System prompt.txt', madeLine('System prompt.txt', z[0])); });
     $('mi-chat-console').textContent = conLine('chatApp', function (z) {
-      if (z === 'own') return ownLine(C.OWN_CHAT_FILE) + ' ' + C.ownFits(own);
-      if (z[2].count > z[2].limit && z[1].count > z[1].limit) return C.tooLongLine('Console (1500).txt', 1500) + ' ' + C.tooLongLine('Console (5000).txt', 5000);
-      if (z[2].count > z[2].limit) return 'Console (5000).txt (' + plural(z[1].count, 'character', 'characters') + '). ' + C.tooLongLine('Console (1500).txt', 1500);
-      return 'Console (1500).txt (' + plural(z[2].count, 'character', 'characters') + ') and Console (5000).txt (' + plural(z[1].count, 'character', 'characters') + ').'; });
-    $('mi-tail-count').textContent = 'Chamber/Tail.md: ' + plural(n.tail.messages, 'message', 'messages') + ', from ' +
-      plural(n.tail.conversations, 'conversation', 'conversations') + ', ' + C.dateRange(n.tail.first, n.tail.last, tz) + '.';
-    $('mi-owui-count').textContent = 'conversations-for-open-webui.json: ' + plural(n.openWebUI.chats, 'chat', 'chats') + ', ' +
-      plural(n.openWebUI.messages, 'message', 'messages') + '.' + (n.openWebUI.notes ? ' Left-out messages are not in it.' : '');
-    $('mi-nook-count').textContent = 'Chamber/library/: ' + plural(n.nook.volumes, 'volume', 'volumes') + ', ' + plural(n.nook.files, 'file', 'files') + ' in all.' +
-      (n.nook.remade ? ' Made again at about 10,000 characters a volume; the Library\'s own volumes are about ' + C.fmtNum(S.library.volumeSize) + '.' : ' The same volumes as Library/.');
+      if (z === 'own') return W.gather([ownLine(C.OWN_CHAT_FILE), C.ownFits(own)]);
+      if (z[2].count > z[2].limit && z[1].count > z[1].limit) return W.gather([C.tooLongLine('Console (1500).txt', 1500), C.tooLongLine('Console (5000).txt', 5000)]);
+      if (z[2].count > z[2].limit) return W.gather([trn(z[1].count, '{FILE} ({N} character).', '{FILE} ({N} characters).', { FILE: 'Console (5000).txt' }), C.tooLongLine('Console (1500).txt', 1500)]);
+      return tr('{SHORT} and {LONG}.', { SHORT: withCount('Console (1500).txt', z[2]), LONG: withCount('Console (5000).txt', z[1]) }, 'two files, each with its number of characters'); });
+    $('mi-tail-count').textContent = tr('Chamber/Tail.md: {MESSAGES}, from {CONVERSATIONS}, {DATES}.', { MESSAGES: trn(n.tail.messages, '{N} message', '{N} messages'),
+      CONVERSATIONS: trn(n.tail.conversations, '{N} conversation', '{N} conversations'), DATES: C.dateRange(n.tail.first, n.tail.last, tz) });
+    $('mi-owui-count').textContent = W.gather([tr('conversations-for-open-webui.json: {CHATS}, {MESSAGES}.', { CHATS: trn(n.openWebUI.chats, '{N} chat', '{N} chats'),
+      MESSAGES: trn(n.openWebUI.messages, '{N} message', '{N} messages') }), n.openWebUI.notes ? tr('Left-out messages are not in it.') : null]);
+    $('mi-nook-count').textContent = W.gather([tr('Chamber/library/: {VOLUMES}, {FILES} in all.', { VOLUMES: trn(n.nook.volumes, '{N} volume', '{N} volumes'), FILES: trn(n.nook.files, '{N} file', '{N} files') }),
+      n.nook.remade ? tr('Made again at about {SIZE} characters a volume; the Library\'s own volumes are about {OWN SIZE}.', { SIZE: W.num(10000), 'OWN SIZE': W.num(S.library.volumeSize) }) : tr('The same volumes as Library/.')]);
     // the Going further documents in each home's folder
     var fl = has.further || [];
     [['mi-nook-further', 'Chamber/'], ['mi-owui-further', 'Going further/'], ['mi-chat-further', 'Going further/']].forEach(function (x) {
       $(x[0]).hidden = !fl.length;
-      $(x[0]).textContent = fl.length ? gfFill(GF_MI_NOOK, { LIST: listAnd(fl.map(function (f) { return x[1] + f; })) }) : '';
+      $(x[0]).textContent = fl.length ? gfFill(GF_MI_NOOK, { LIST: W.list(fl.map(function (f) { return x[1] + f; })) }) : '';
     });
     $('mi-nook-answer').hidden = !has.answer;
     $('mi-nook-answer-path').hidden = !has.answer;
     // each card in everyday words; the paths and sizes are folded under More about this folder
-    var who = atStart(ai || 'your AI');
-    $('mi-nook-label').textContent = who + '\'s saved conversations, as files the Nook can open';
-    $('mi-owui-label').textContent = who + '\'s saved conversations, as chats to import';
+    $('mi-nook-label').textContent = ai ? tr('{AI}\'s saved conversations, as files the Nook can open', { AI: ai }) : tr('Your AI\'s saved conversations, as files the Nook can open');
+    $('mi-owui-label').textContent = ai ? tr('{AI}\'s saved conversations, as chats to import', { AI: ai }) : tr('Your AI\'s saved conversations, as chats to import');
     // the label and the box agree: when there are fewer messages than the box asks for, it says so
-    $('mi-tail-label').textContent = n.tail.messages < mi.tailMessages ? TAIL_FEWER.replace('{N}', function () { return C.fmtNum(n.tail.messages); }).replace('{ASKED}', function () { return C.fmtNum(mi.tailMessages); })
-      : 'The last ' + plural(n.tail.messages, 'message', 'messages');
-    $('mi-nook-answer').textContent = who + '\'s answer to the question';
+    $('mi-tail-label').textContent = n.tail.messages < mi.tailMessages ? trn(n.tail.messages, 'All {N} messages: there are fewer than {ASKED}.', 'All {N} messages: there are fewer than {ASKED}.', { ASKED: W.num(mi.tailMessages) })
+      : trn(n.tail.messages, 'The last {N} message', 'The last {N} messages');
+    $('mi-nook-answer').textContent = ai ? tr('{AI}\'s answer to the question', { AI: ai }) : tr('Your AI\'s answer to the question');
     function says(h, sz) {
-      if (!sz) return 'No Console yet. The folder is made without it, and its steps say so.';
+      if (!sz) return NO_CONSOLE;
       // over a limit the page knows: said on the card, and saved anyway
-      if (sz === 'own') return h !== 'chatApp' || own <= 1500 ? OWN_SAYS : own <= 5000 ? OWN_SAYS + ' ' + OWN_SAYS_5000 : OWN_SAYS + ' ' + OWN_SAYS_OVER;
+      if (sz === 'own') return h !== 'chatApp' || own <= 1500 ? OWN_SAYS : W.gather([OWN_SAYS, own <= 5000 ? OWN_SAYS_5000 : OWN_SAYS_OVER]);
       var over = h === 'chatApp' ? sz[1].count > sz[1].limit : sz[0].count > sz[0].limit;
-      if (over) return 'The Console does not fit. Shorter answers, a shorter name or shorter edits are needed.';
-      return h === 'chatApp' ? (sz[2].count > sz[2].limit ? 'The Console, for the paid plans only. It is too long for the free plan.' : 'The Console, in two sizes.')
+      if (over) return tr('The Console does not fit. Shorter answers, a shorter name or shorter edits are needed.');
+      return h === 'chatApp' ? (sz[2].count > sz[2].limit ? tr('The Console, for the paid plans only. It is too long for the free plan.') : tr('The Console, in two sizes.'))
         // a whole item, like the chat app's: what the Console is for in that home
-        : h === 'openWebUI' ? 'The Console, for the system prompt.' : 'The Console, as a memory file.';
+        : h === 'openWebUI' ? tr('The Console, for the system prompt.') : tr('The Console, as a memory file.');
     }
     $('mi-nook-says').textContent = says('nook', sizes.nook);
     $('mi-owui-says').textContent = says('openWebUI', sizes.openWebUI);
@@ -404,19 +419,19 @@
     homes.forEach(function (h) {
       var folder = C.HOME_FOLDERS[h], files = f.record.movingIn.made[h].files;
       var walk = files.indexOf(folder + 'Walk.html') >= 0;
-      list.appendChild(el('li', null, [HOME_TITLES[h] + ': ' + plural(files.length, 'file', 'files') + ', in ' + folder,
-        walk ? el('p', { cls: 'mi-walk', text: WALK_DONE.replace('{FOLDER}', function () { return folder; }).replace('{AI}', function () { return f.record.names.being; }) }) : null]));
+      list.appendChild(el('li', null, [trn(files.length, '{HOME}: {N} file, in {FOLDER}', '{HOME}: {N} files, in {FOLDER}', { HOME: HOME_TITLES[h], FOLDER: folder }),
+        walk ? el('p', { cls: 'mi-walk', text: W.fill(WALK_DONE, { FOLDER: folder, AI: f.record.names.being }) }) : null]));
       var steps = f.files.filter(function (x) { return x.name === f.folder + '/' + folder + 'Steps.txt'; })[0];
       var pre = el('pre', { cls: 'mi-steps', id: 'mi-steps-' + h, tabindex: '0', hidden: true, text: steps ? steps.data : '' });
-      var btn = el('button', { type: 'button', cls: 'button', 'aria-expanded': 'false', 'aria-controls': 'mi-steps-' + h, 'data-home': h, text: 'Show the steps for ' + HOME_NAMES[h] });
+      var btn = el('button', { type: 'button', cls: 'button', 'aria-expanded': 'false', 'aria-controls': 'mi-steps-' + h, 'data-home': h, text: SHOW_STEPS[h] });
       btn.addEventListener('click', function () {
         pre.hidden = !pre.hidden;
         btn.setAttribute('aria-expanded', pre.hidden ? 'false' : 'true');
-        btn.textContent = (pre.hidden ? 'Show the steps for ' : 'Hide the steps for ') + HOME_NAMES[h];
+        btn.textContent = (pre.hidden ? SHOW_STEPS : HIDE_STEPS)[h];
       });
       box.appendChild(el('div', { cls: 'mi-home-done' }, [el('div', { cls: 'row' }, [btn]), pre]));
     });
-    if (!homes.length) list.appendChild(el('li', { text: 'No home is selected, so no home folder was made.' }));
+    if (!homes.length) list.appendChild(el('li', { text: tr('No home is selected, so no home folder was made.') }));
     $('mi-done').hidden = false; markSteps();
     $('mi-done').focus();
   }
@@ -499,6 +514,7 @@
     [/^kit-record\.json\.(leftOut|cuts)(\.|$)/, 'partCuts', true],
     [/^kit-record\.json\.branches(\.|$)/, 'partBranches', true],
     [/^kit-record\.json\.(names|namesGiven)(\.|$)/, 'partNames', true],
+    [/^kit-record\.json\.aiLanguage$/, 'partAiLanguage', true],
     [/^kit-record\.json\.includeHidden$/, 'partHidden', true],
     [/^kit-record\.json\.movingIn\.made(\.|$)/, 'partHomes', false],
     [/^kit-record\.json\.movingIn(\.|$)/, 'partHomes', true],
@@ -540,25 +556,26 @@
     });
     var on = Object.keys(set).length ? set : follows;
     var n = function (part) { return differ(itemsOf(now, part), itemsOf(was, part)); };
-    if (on.partReplies) parts.push(plural(n('partReplies'), 'reply in Going further', 'replies in Going further'));
-    if (on.partFurtherDocs) parts.push(plural(n('partFurtherDocs'), 'Going further document', 'Going further documents'));
+    if (on.partReplies) parts.push(trn(n('partReplies'), '{N} reply in Going further', '{N} replies in Going further'));
+    if (on.partFurtherDocs) parts.push(trn(n('partFurtherDocs'), '{N} Going further document', '{N} Going further documents'));
     // the batch shown, Skip and what follows from Going further's record have no words of their own here
-    else if (on.partFurther) parts.push('Going further');
-    if (on.partConsole) parts.push('the Console');
-    if (on.partEdits) parts.push(plural(n('partEdits'), 'edit', 'edits') + ' to the Console');
-    if (on.partFields) parts.push(plural(n('partFields'), 'answer', 'answers') + ' on the Passport');
+    else if (on.partFurther) parts.push(tr('Going further', null, 'the name of a step, in a list of what is not saved yet'));
+    if (on.partConsole) parts.push(tr('the Console'));
+    if (on.partEdits) parts.push(trn(n('partEdits'), '{N} edit to the Console', '{N} edits to the Console'));
+    if (on.partFields) parts.push(trn(n('partFields'), '{N} answer on the Passport', '{N} answers on the Passport'));
     // where a Console written elsewhere came from is part of "the Console you already have"
-    if (on.partMode) parts.push('the Console you already have');
-    if (on.partDocs) parts.push(plural(n('partDocs'), 'other document', 'other documents'));
-    if (on.partCuts) parts.push(plural(n('partCuts'), 'cut', 'cuts'));
-    if (on.partBranches) parts.push(plural(n('partBranches'), 'branch choice', 'branch choices'));
+    if (on.partMode) parts.push(tr('the Console you already have'));
+    if (on.partDocs) parts.push(trn(n('partDocs'), '{N} other document', '{N} other documents'));
+    if (on.partCuts) parts.push(trn(n('partCuts'), '{N} cut', '{N} cuts'));
+    if (on.partBranches) parts.push(trn(n('partBranches'), '{N} branch choice', '{N} branch choices'));
     // the volume size, the time zone and what follows in the Library have no words of their own here: they change
     // what the Library holds, as the choice of conversations does
-    if (on.partChosen) parts.push('the choice of conversations');
-    if (on.partNames) parts.push('the names');
-    if (on.partHidden) parts.push('the choice of hidden messages');
-    if (on.partHomes) parts.push('the choice of homes');
-    if (on.partTicks) parts.push('the checklist');
+    if (on.partChosen) parts.push(tr('the choice of conversations'));
+    if (on.partNames) parts.push(tr('the names'));
+    if (on.partAiLanguage) parts.push(tr('the language for your AI'));
+    if (on.partHidden) parts.push(tr('the choice of hidden messages'));
+    if (on.partHomes) parts.push(tr('the choice of homes'));
+    if (on.partTicks) parts.push(tr('the checklist'));
     return { parts: parts, notes: now.notes.join('\u0000') !== was.notes.join('\u0000') };
   }
   /* The record a folder holds: rec, with the pasted text that went into a saved folder (none for a file just opened). */
@@ -572,7 +589,7 @@
   function unsavedParts() {
     if (S.example) return S.example.unsaved;
     var u = unsavedOf(recordNow(), S.savedRecord), n = pastesUnsaved(S.loaded);
-    if (n) u.parts.unshift(plural(n, 'pasted chat', 'pasted chats'));
+    if (n) u.parts.unshift(trn(n, '{N} pasted chat', '{N} pasted chats'));
     return u;
   }
   /* Is anything here not in a saved folder? For the leave-page warning. */
@@ -583,19 +600,19 @@
     if (!S.loaded && !S.pendingRestore && !S.example) return '';
     var u = unsavedParts();
     if (!u.parts.length) return '';
-    return 'Not in a saved folder: ' + listAnd(u.parts) + '. Opening the new file replaces ' + (u.parts.length === 1 ? 'it' : 'them') + '.';
+    return trn(u.parts.length, 'Not in a saved folder: {LIST}. Opening the new file replaces it.', 'Not in a saved folder: {LIST}. Opening the new file replaces them.', { LIST: W.list(u.parts) });
   }
   /* The receipts of an earlier save: the saved cards, the steps shown, the step mark and the lines naming
      the ZIP. They go when what is here is no longer what was saved, and when another history opens. */
   function clearReceipts() {
     clearDone();
     $('mi-done').hidden = true; $('mi-done-file').textContent = ''; $('mi-done-list').textContent = ''; $('mi-done-homes').textContent = '';
-    ['save-status', 'save-status-early', 'save-status-moving', 'save-status-further', 'save-status-console'].forEach(function (id) { if ($(id).textContent.indexOf(SAVED_START) === 0) $(id).textContent = ''; });
+    ['save-status', 'save-status-early', 'save-status-moving', 'save-status-further', 'save-status-console'].forEach(function (id) { if (isSavedLine($(id).textContent)) $(id).textContent = ''; });
     markSteps();
   }
   // the comparison is made only while a receipt is up: with none, there is nothing to clear
   function receiptsUp() {
-    return !$('done').hidden || !$('mi-done').hidden || ['save-status', 'save-status-early', 'save-status-moving', 'save-status-further', 'save-status-console'].some(function (id) { return $(id).textContent.indexOf(SAVED_START) === 0; });
+    return !$('done').hidden || !$('mi-done').hidden || ['save-status', 'save-status-early', 'save-status-moving', 'save-status-further', 'save-status-console'].some(function (id) { return isSavedLine($(id).textContent); });
   }
   function syncReceipts() {
     if (S.example || !S.savedRecord || !receiptsUp()) return;
@@ -608,7 +625,7 @@
     if (!line) return Promise.resolve(true);
     var d = $('ask-replace');
     $('ask-replace-line').textContent = line;
-    $('ask-open').textContent = openWords || 'Open the new file';
+    $('ask-open').textContent = openWords || tr('Open the new file');
     return new Promise(function (resolve) {
       // Escape closes the dialog too: that keeps what is open, and leaves no answer waiting
       function done(v) { $('ask-keep').removeEventListener('click', keep); $('ask-open').removeEventListener('click', go); d.removeEventListener('close', esc); if (d.open) d.close(); resolve(v); }
@@ -633,7 +650,7 @@
     var texts = files.filter(function (f) { return TEXT_FILE.test(f.name); });
     if (texts.length) {
       if (files.length === 1) { await pasteFromFile(files[0]); return false; }
-      showAlert('Text files are opened one at a time, with Paste a chat.', !!S.loaded);
+      showAlert(tr('Text files are opened one at a time, with Paste a chat.'), !!S.loaded);
       return false;
     }
     var before = status.textContent;
@@ -643,18 +660,18 @@
       var w = await matchWaiting(S.pendingRestore, files);
       if (w.files) return loadFiles(w.files, S.pendingRestore);
       if (w.saved) { status.textContent = before; openSaved(files[0]); return false; }
-      var wl = (w.wrong ? 'This is not the same export file that this folder was made from. ' : '') + 'The saved folder is still waiting for its export: ' + givenList(w.missing.length ? w.missing : S.pendingRestore.given) + '.';
+      var wl = W.gather([w.wrong ? NOT_SAME : null, stillWaiting(w.missing.length ? w.missing : S.pendingRestore.given)]);
       status.textContent = wl;
       showAlert(wl);
       syncSaveOff();
       return false;
     }
-    status.textContent = 'Reading ' + fileList(files);
+    status.textContent = tr('Reading {FILE}', { FILE: fileList(files) });
     await tick();
     var loaded;
     try {
       loaded = await C.loadExport(files, async function (step, name) {
-        status.textContent = step === 'zip' ? 'Reading the ZIP file' : 'Reading ' + name;
+        status.textContent = step === 'zip' ? tr('Reading the ZIP file') : tr('Reading {FILE}', { FILE: name });
         await tick();
       });
     } catch (e) {
@@ -665,9 +682,9 @@
       return false;
     }
     // a file read well still asks before it replaces work that is not in a saved folder
-    if (!restoreRecord && !S.loadingExample && !(await askReplace('Open the new file'))) {
+    if (!restoreRecord && !S.loadingExample && !(await askReplace(tr('Open the new file')))) {
       status.textContent = before;
-      showAlert(S.loadedName ? S.loadedName + ' is still open. Nothing was changed.' : 'Nothing was changed.', true);
+      showAlert(notChanged(), true);
       return false;
     }
     // A change of history starts clean: the names, pasted text and ticks of the history that was open stay
@@ -678,9 +695,9 @@
     var own = fromExample ? fromExample.form : { ci: $('ta-ci').value, mem: $('ta-mem').value };
     var changeOfHistory = !restoreRecord && !S.loadingExample && !!(fromExample ? fromExample.state.loaded : S.loaded);
     if (changeOfHistory && (own.ci || own.mem) && !(S.savedNotes && own.ci === S.savedNotes.ci && own.mem === S.savedNotes.mem) &&
-        typeof window.confirm === 'function' && !window.confirm('The paste boxes hold text that is not in ' + fileList(files) + '. Opening it replaces that text.')) {
+        typeof window.confirm === 'function' && !window.confirm(pasteReplaced(fileList(files)))) {
       status.textContent = before;
-      showAlert(S.loadedName ? S.loadedName + ' is still open. Nothing was changed.' : 'Nothing was changed.', true);
+      showAlert(notChanged(), true);
       return false;
     }
     if (fromExample) {
@@ -701,7 +718,7 @@
     S.loadedName = fileList(files);
     S.hashes = {};
     S.chosen = {}; S.choices = {}; S.cuts = {}; S.searchIndex = null; S.library = null; S.shown = PAGE;
-    S.timeZone = null; S.rangeStart = null; S.cutOpen = null; S.folderId = null;
+    S.timeZone = null; S.rangeStart = null; S.cutOpen = null; S.folderId = null; setAiLanguage(pageLanguage());
     S.filters = noFilters(); syncFilterControls(true); clearBadDates();
     S.movingIn = C.cleanMovingIn(null); S.movingCounts = null; S.homeCarried = null; S.homesTouched = false; S.homeChosen = false; syncMovingControls();
     S.further = GF.newState(); S.oldLifeMap = null; gfReset();
@@ -720,7 +737,7 @@
     var waiting = !restoreRecord && !!S.pendingRestore;
     S.pendingRestore = null;
     $('paste-note').textContent = !restore && !S.example && ($('ta-ci').value || $('ta-mem').value)
-      ? 'The pasted text above will be saved into the folder for ' + S.loadedName + '.' : '';
+      ? tr('The pasted text above will be saved into the folder for {FILE}.', { FILE: S.loadedName }) : '';
     renderList();
     clearLibraryResult();
     syncSaveOff();
@@ -738,12 +755,11 @@
       if (order && order.some(function (x, i) { return x !== i; })) return loadFiles(order.map(function (i) { return loaded.given[i].blob; }), restore);
       if (check.same) applyRestore(restore);
       else {
-        var msg = check.checked ? 'This is not the same export file that this folder was made from. The saved choices were not applied.'
-          : 'The saved folder holds no fingerprint of its export. The saved choices were not applied.';
+        var msg = W.gather([check.checked ? NOT_SAME : tr('The saved folder holds no fingerprint of its export.'), tr('The saved choices were not applied.')]);
         // a wrong pick keeps the folder waiting for its own export
         if (waiting && check.checked) {
           S.pendingRestore = restore;
-          msg += ' The saved folder is still waiting for its export: ' + restore.given.map(function (g) { return g.name + ' (' + fmtBytes(g.size) + ')'; }).join(', ') + '.';
+          msg = W.gather([msg, stillWaiting(restore.given)]);
         }
         status.textContent = msg;
         showAlert(msg);
@@ -754,7 +770,14 @@
   }
 
   function showFound() { var rep = $('report'); if (rep.scrollIntoView) rep.scrollIntoView({ block: 'start' }); }
-  function givenList(list) { return list.map(function (g) { return g.name + ' (' + fmtBytes(g.size) + ')'; }).join(', '); }
+  function withSize(g) { return tr('{FILE} ({SIZE})', { FILE: g.name, SIZE: fmtBytes(g.size) }); }
+  function givenList(list) { return W.commas(list.map(withSize)); }
+  var NOT_SAME = tr('This is not the same export file that this folder was made from.');
+  function stillWaiting(list) { return tr('The saved folder is still waiting for its export: {FILES}.', { FILES: givenList(list) }); }
+  function pasteReplaced(file) { return tr('The paste boxes hold text that is not in {FILE}. Opening it replaces that text.', { FILE: file }); }
+  // each fingerprint line shown, so that hashGiven() knows one when it finds it on the screen
+  var fingerLines = {};
+  function fingerLine(pct) { var line = tr('Making a fingerprint of the file: {PERCENT}%', { PERCENT: pct }); fingerLines[line] = true; return line; }
   function fingerprinted(record) { return (record.given || []).length > 0 && record.given.every(function (g) { return !!g.sha256; }); }
   var knownSha = typeof WeakMap === 'function' ? new WeakMap() : null;
   async function fingerprintOf(blob) {
@@ -762,7 +785,7 @@
     var status = $('load-status'), base = status.textContent, lastPct = -1;
     var sha = await C.sha256Blob(blob, async function (done, total) {
       var pct = Math.floor(done * 100 / total);
-      if (pct !== lastPct) { lastPct = pct; status.textContent = 'Making a fingerprint of the file: ' + pct + '%'; }
+      if (pct !== lastPct) { lastPct = pct; status.textContent = fingerLine(pct); }
       await tick();
     });
     status.textContent = base;
@@ -805,39 +828,61 @@
       var lastPct = -1;
       var sha = knownSha && knownSha.has(g.blob) ? knownSha.get(g.blob) : await C.sha256Blob(g.blob, async function (done, total) {
         var pct = Math.floor(done * 100 / total);
-        if (pct !== lastPct && S.loaded === loaded) { lastPct = pct; status.textContent = (base ? base + ' ' : '') + 'Making a fingerprint of the file: ' + pct + '%'; }
+        if (pct !== lastPct && S.loaded === loaded) { lastPct = pct; status.textContent = fingerLine(pct); }
         await tick();
       });
       loaded.hashes[i] = sha;
       if (S.loaded === loaded) S.hashes[g.name] = sha;
     }
-    if (S.loaded === loaded && /Making a fingerprint/.test(status.textContent)) status.textContent = base;
+    if (S.loaded === loaded && fingerLines[status.textContent]) status.textContent = base;
   }
 
   /* The short result: what the file is, how many conversations, which dates, how many messages from each side.
      Everything else waits under "More about this file". */
   function shortLines(r) {
-    var kind = { chatgpt: 'A ChatGPT chat file.', claude: 'A Claude chat file.', grok: 'A Grok chat file.', pasted: r.conversations > 1 ? 'Pasted chats.' : 'A pasted chat.', gemini: r.gemini && r.gemini.files > 1 ? C.fmtNum(r.gemini.files) + ' Gemini activity files, put together.' : 'A Gemini activity file.', openwebui: 'An Open WebUI chat file.' }[r.format] || 'A chat file with ' + r.formatLabel + '.';
-    var span = r.first === null || r.first === undefined ? ', with no dates recorded.' : C.fmtDate(r.first, zone()) === C.fmtDate(r.last, zone()) ? ', on ' + C.fmtDate(r.first, zone()) + '.' : ', from ' + C.fmtDate(r.first, zone()) + ' to ' + C.fmtDate(r.last, zone()) + '.';
+    var many = r.conversations, from = C.fmtDate(r.first, zone()), to = C.fmtDate(r.last, zone());
+    var kind = { chatgpt: tr('A ChatGPT chat file.'), claude: tr('A Claude chat file.'), grok: tr('A Grok chat file.'), openwebui: tr('An Open WebUI chat file.'),
+      pasted: many > 1 ? tr('Pasted chats.') : tr('A pasted chat.'),
+      gemini: r.gemini && r.gemini.files > 1 ? trn(r.gemini.files, '{N} Gemini activity file, put together.', '{N} Gemini activity files, put together.') : tr('A Gemini activity file.') }[r.format] || tr('A chat file with {KINDS}.', { KINDS: r.formatLabel });
+    var held = r.first === null || r.first === undefined ? trn(many, '{N} conversation, with no dates recorded.', '{N} conversations, with no dates recorded.')
+      : from === to ? trn(many, '{N} conversation, on {DATE}.', '{N} conversations, on {DATE}.', { DATE: from })
+      : trn(many, '{N} conversation, from {FIRST DATE} to {LAST DATE}.', '{N} conversations, from {FIRST DATE} to {LAST DATE}.', { 'FIRST DATE': from, 'LAST DATE': to });
     // several files from one app, or from more than one: all of them were read
     var made = C.pastedFiles(S.loaded).filter(Boolean).length, n = r.given.length - made - r.noChatsIn.length;
-    if (n + made > 1 && r.format !== 'gemini' && r.format !== 'pasted') kind = made || r.format === 'mixed' ? 'Put together: ' + r.formatLabel + '.' : C.fmtNum(n) + kind.replace(/^An? /, ' ').replace(/file\.$/, 'files, put together.');
-    var out = [kind, plural(r.conversations, 'conversation', 'conversations') + span,
-      'Messages from you: ' + C.fmtNum(r.stewardMessages) + '. Messages from your AI: ' + C.fmtNum(r.beingMessages) + '.'];
+    if (n + made > 1 && r.format !== 'gemini' && r.format !== 'pasted') kind = made || r.format === 'mixed' ? tr('Put together: {KINDS}.', { KINDS: r.formatLabel })
+      : trn(n, '{N} {APP} chat file, put together.', '{N} {APP} chat files, put together.', { APP: { chatgpt: 'ChatGPT', claude: 'Claude', grok: 'Grok', openwebui: 'Open WebUI' }[r.format] });
+    var out = [kind, held, tr('Messages from you: {YOURS}. Messages from your AI: {ITS}.', { YOURS: W.num(r.stewardMessages), ITS: W.num(r.beingMessages) })];
     if (r.gemini) {
       var g = r.gemini, one = g.files === 1;
-      if (g.files > 1 && g.more) out.push('Putting the files together adds ' + plural(g.more, 'reply', 'replies') + '.');
-      if (g.noReply) out.push(C.fmtNum(g.noReply) + ' of your messages ' + (g.noReply === 1 ? 'has' : 'have') + ' no reply in ' + (one ? 'this file. Another Google download may hold more.' : 'these files.'));
-      if (g.unread) out.push('This page could not read ' + plural(g.unread, 'entry. It is', 'entries. They are') + ' missing from the list.');
-      out.push('Google does not say where one chat ends and the next begins. This page starts a new conversation after a gap of an hour or more, or when the Gem or notebook changes.');
-      if (g.gems.length) out.push((g.gems.length === 1 ? 'A Gem was used: ' : 'Gems were used: ') + g.gems.slice(0, 6).join(', ') + (g.gems.length > 6 ? ' and ' + C.fmtNum(g.gems.length - 6) + ' more' : '') + '. To see only ' + (g.gems.length === 1 ? 'its' : 'their') + ' chats, open More filters in The Library.');
+      if (g.files > 1 && g.more) out.push(trn(g.more, 'Putting the files together adds {N} reply.', 'Putting the files together adds {N} replies.'));
+      if (g.noReply) out.push(one ? trn(g.noReply, '{N} of your messages has no reply in this file. Another Google download may hold more.', '{N} of your messages have no reply in this file. Another Google download may hold more.')
+        : trn(g.noReply, '{N} of your messages has no reply in these files.', '{N} of your messages have no reply in these files.'));
+      if (g.unread) out.push(trn(g.unread, 'This page could not read {N} entry. It is missing from the list.', 'This page could not read {N} entries. They are missing from the list.'));
+      out.push(tr('Google does not say where one chat ends and the next begins. This page starts a new conversation after a gap of an hour or more, or when the Gem or notebook changes.'));
+      if (g.gems.length) out.push(trn(g.gems.length, 'A Gem was used: {GEMS}. To see only its chats, open More filters in The Library.', 'Gems were used: {GEMS}. To see only their chats, open More filters in The Library.',
+        { GEMS: g.gems.length > 6 ? W.list(g.gems.slice(0, 6).concat(andMore(g.gems.length - 6))) : W.commas(g.gems) }));
     }
-    if (r.gemini && r.zipOthers.some(function (z) { return !/gemini/i.test(z.name); })) out.push('The Google download also holds files that are not from Gemini. The saved folder keeps the download whole, so keep that folder private.');
-    if (r.sameTwice) out.push(plural(r.sameTwice, 'conversation was', 'conversations were') + ' in more than one file, and ' + (r.sameTwice === 1 ? 'is' : 'are') + ' listed once.');
-    if (r.grown) out.push(plural(r.grown, 'conversation goes', 'conversations go') + ' on longer in one of the files. The longer ' + (r.grown === 1 ? 'one is' : 'ones are') + ' listed.');
-    r.noChatsIn.forEach(function (n) { out.push('No chats were added from ' + n + '. The Claude file with your chats has a name that starts with "conversations".'); });
-    if (r.missingNumbered.length) out.push('Numbered files not given: ' + r.missingNumbered.join(', ') + '.');
+    if (r.gemini && r.zipOthers.some(function (z) { return !/gemini/i.test(z.name); })) out.push(tr('The Google download also holds files that are not from Gemini. The saved folder keeps the download whole, so keep that folder private.'));
+    if (r.sameTwice) out.push(trn(r.sameTwice, '{N} conversation was in more than one file, and is listed once.', '{N} conversations were in more than one file, and are listed once.'));
+    if (r.grown) out.push(trn(r.grown, '{N} conversation goes on longer in one of the files. The longer one is listed.', '{N} conversations go on longer in one of the files. The longer ones are listed.'));
+    r.noChatsIn.forEach(function (n) { out.push(tr('No chats were added from {FILE}. The Claude file with your chats has a name that starts with "conversations".', { FILE: n })); });
+    if (r.missingNumbered.length) out.push(tr('Numbered files not given: {FILES}.', { FILES: W.commas(r.missingNumbered) }));
     return out;
+  }
+
+  /* The last item of a shortened list: how many are not named. */
+  function andMore(k) { return trn(k, '{N} more', '{N} more'); }
+  /* The things in messages that are not words, counted. The kinds are core.js's own words; an app may name others. */
+  function thingsLine(k, kind) {
+    if (kind === 'picture') return trn(k, '{N} picture', '{N} picture items');
+    if (kind === 'attached file') return trn(k, '{N} attached file', '{N} attached file items');
+    if (kind === 'audio') return trn(k, '{N} audio', '{N} audio items');
+    if (kind === 'audio or video') return trn(k, '{N} audio or video', '{N} audio or video items');
+    if (kind === 'video') return trn(k, '{N} video', '{N} video items');
+    if (kind === 'tool item') return trn(k, '{N} tool item', '{N} tool item items');
+    if (kind === 'search or tool step') return trn(k, '{N} search or tool step', '{N} search or tool step items');
+    if (kind === 'other part') return trn(k, '{N} other part', '{N} other part items');
+    return trn(k, '{N} {KIND}', '{N} {KIND} items', { KIND: kind });
   }
 
   function renderReport() {
@@ -846,49 +891,49 @@
     short.textContent = '';
     shortLines(r).forEach(function (l) { short.appendChild(el('p', { text: l })); });
     $('report-more').open = false;
-    $('report-more-words').textContent = r.given.length > 1 ? 'More about these files' : 'More about this file';
+    $('report-more-words').textContent = r.given.length > 1 ? tr('More about these files') : tr('More about this file');
     $('add-file').hidden = $('paste-more').hidden = !!S.loadingExample || !!S.example;
     var dl = $('report-list');
     dl.textContent = '';
     function row(k, v) { dl.appendChild(el('dt', { text: k })); dl.appendChild(el('dd', { text: v })); }
-    row('Kind', r.formatLabel);
-    row('Given', r.given.map(function (g) { return g.name + ' (' + fmtBytes(g.size) + ')'; }).join(', '));
-    row('Files read', r.readFiles.join(', '));
-    if (r.missingNumbered.length) row('Numbered files not given', r.missingNumbered.join(', '));
-    row('Conversations', C.fmtNum(r.conversations) + (r.emptyConversations ? ', ' + C.fmtNum(r.emptyConversations) + ' with no messages' : ''));
-    if (r.sameTwice) row('Given twice', plural(r.sameTwice, 'conversation was in two of the files given, the same in both, and is listed once', 'conversations were in two of the files given, the same in both, and are listed once'));
-    if (r.grown) row('Given twice, longer in one', plural(r.grown, 'conversation goes on longer in one of the files given, and the longer one is listed', 'conversations go on longer in one of the files given, and the longer ones are listed'));
-    if (r.gemini && r.gemini.activity) row('Other things Google lists', plural(r.gemini.activity, 'entry, such as a canvas made', 'entries, such as a canvas made'));
-    if (r.gemini && r.gemini.twoReplies) row('Messages with two different replies', C.fmtNum(r.gemini.twoReplies) + '. The longer is shown; the other is with the hidden messages.');
-    if (r.differentTwice) row('Given twice, different', plural(r.differentTwice, 'conversation is in two of the files given, different in each, and both are listed', 'conversations are in two of the files given, different in each, and both are listed'));
-    if (r.notConversations) row('Entries that were not conversations', plural(r.notConversations, 'entry was not a conversation and was skipped', 'entries were not conversations and were skipped'));
-    row('Dates', C.dateRange(r.first, r.last, zone()));
-    row('Messages from you', C.fmtNum(r.stewardMessages));
-    row('Messages from your AI', C.fmtNum(r.beingMessages));
-    if (r.noWords) row('Messages with no words', C.fmtNum(r.noWords));
-    if (r.otherVersionMessages) row('Messages on other versions', C.fmtNum(r.otherVersionMessages));
-    row('Conversations with more than one branch', C.fmtNum(r.branched));
-    if (r.noTree) row('Chats with no branch record', plural(r.noTree, 'chat had no branch record and was read in the order of its message list', 'chats had no branch record and were read in the order of their message lists'));
-    if (r.guessedEnding) row('Chats with no current ending marked', plural(r.guessedEnding, 'chat: the page chose the latest ending', 'chats: the page chose the latest ending'));
+    row(tr('Kind', null, 'label: what kind of chat file it is'), r.formatLabel);
+    row(tr('Given', null, 'label: the files the person gave this page'), givenList(r.given));
+    row(tr('Files read'), W.commas(r.readFiles));
+    if (r.missingNumbered.length) row(tr('Numbered files not given'), W.commas(r.missingNumbered));
+    row(tr('Conversations'), r.emptyConversations ? trn(r.emptyConversations, '{TOTAL}, {N} with no messages', '{TOTAL}, {N} with no messages', { TOTAL: W.num(r.conversations) }) : W.num(r.conversations));
+    if (r.sameTwice) row(tr('Given twice'), trn(r.sameTwice, '{N} conversation was in two of the files given, the same in both, and is listed once', '{N} conversations were in two of the files given, the same in both, and are listed once'));
+    if (r.grown) row(tr('Given twice, longer in one'), trn(r.grown, '{N} conversation goes on longer in one of the files given, and the longer one is listed', '{N} conversations go on longer in one of the files given, and the longer ones are listed'));
+    if (r.gemini && r.gemini.activity) row(tr('Other things Google lists'), trn(r.gemini.activity, '{N} entry, such as a canvas made', '{N} entries, such as a canvas made'));
+    if (r.gemini && r.gemini.twoReplies) row(tr('Messages with two different replies'), tr('{N}. The longer is shown; the other is with the hidden messages.', { N: W.num(r.gemini.twoReplies) }));
+    if (r.differentTwice) row(tr('Given twice, different'), trn(r.differentTwice, '{N} conversation is in two of the files given, different in each, and both are listed', '{N} conversations are in two of the files given, different in each, and both are listed'));
+    if (r.notConversations) row(tr('Entries that were not conversations'), trn(r.notConversations, '{N} entry was not a conversation and was skipped', '{N} entries were not conversations and were skipped'));
+    row(tr('Dates'), C.dateRange(r.first, r.last, zone()));
+    row(tr('Messages from you'), W.num(r.stewardMessages));
+    row(tr('Messages from your AI'), W.num(r.beingMessages));
+    if (r.noWords) row(tr('Messages with no words'), W.num(r.noWords));
+    if (r.otherVersionMessages) row(tr('Messages on other versions'), W.num(r.otherVersionMessages));
+    row(tr('Conversations with more than one branch'), W.num(r.branched));
+    if (r.noTree) row(tr('Chats with no branch record'), trn(r.noTree, '{N} chat had no branch record and was read in the order of its message list', '{N} chats had no branch record and were read in the order of their message lists'));
+    if (r.guessedEnding) row(tr('Chats with no current ending marked'), trn(r.guessedEnding, '{N} chat: the page chose the latest ending', '{N} chats: the page chose the latest ending'));
     var models = Object.keys(r.models).sort(function (a, b) { return r.models[b] - r.models[a]; });
-    row('Model names', models.length ? models.map(function (m) { return m + ' (' + plural(r.models[m], 'conversation', 'conversations') + ')'; }).join(', ') : 'none recorded');
+    row(tr('Model names'), models.length ? W.commas(models.map(function (m) { return trn(r.models[m], '{MODEL} ({N} conversation)', '{MODEL} ({N} conversations)', { MODEL: m }); })) : tr('none recorded', null, 'no names of models are in the chat file'));
     var hidden = [];
-    if (r.hiddenMessages) hidden.push(plural(r.hiddenMessages, 'hidden message', 'hidden messages'));
-    if (r.toolMessages) hidden.push(plural(r.toolMessages, 'tool message', 'tool messages'));
-    if (r.thinkingMessages) hidden.push(plural(r.thinkingMessages, 'thinking message', 'thinking messages'));
-    Object.keys(r.nonText).sort().forEach(function (k) { hidden.push(C.fmtNum(r.nonText[k]) + ' ' + k + (r.nonText[k] === 1 ? '' : ' items')); });
-    row('Present but not shown as text', hidden.length ? hidden.join(', ') : 'none found');
-    if (r.noTime) row('Messages with no time', plural(r.noTime, 'message', 'messages') + ' with no time in the export. Each keeps its place in its conversation.');
+    if (r.hiddenMessages) hidden.push(trn(r.hiddenMessages, '{N} hidden message', '{N} hidden messages'));
+    if (r.toolMessages) hidden.push(trn(r.toolMessages, '{N} tool message', '{N} tool messages'));
+    if (r.thinkingMessages) hidden.push(trn(r.thinkingMessages, '{N} thinking message', '{N} thinking messages'));
+    Object.keys(r.nonText).sort().forEach(function (k) { hidden.push(thingsLine(r.nonText[k], k)); });
+    row(tr('Present but not shown as text'), hidden.length ? W.commas(hidden) : tr('none found', null, 'nothing of this kind is in the chat file'));
+    if (r.noTime) row(tr('Messages with no time'), trn(r.noTime, '{N} message with no time in the export. Each keeps its place in its conversation.', '{N} messages with no time in the export. Each keeps its place in its conversation.'));
     var box = $('report-others');
     box.textContent = '';
     if (r.zipOthers.length) {
       var total = 0;
       r.zipOthers.forEach(function (z) { total += z.size; });
       var ul = el('ul');
-      r.zipOthers.slice(0, 2000).forEach(function (z) { ul.appendChild(el('li', { text: z.name + ' (' + fmtBytes(z.size) + ')' })); });
-      if (r.zipOthers.length > 2000) ul.appendChild(el('li', { text: 'and ' + C.fmtNum(r.zipOthers.length - 2000) + ' more' }));
+      r.zipOthers.slice(0, 2000).forEach(function (z) { ul.appendChild(el('li', { text: withSize(z) })); });
+      if (r.zipOthers.length > 2000) ul.appendChild(el('li', { text: trn(r.zipOthers.length - 2000, 'and {N} more', 'and {N} more') }));
       box.appendChild(el('details', { cls: 'others' }, [
-        el('summary', { text: 'Also in the ZIP: ' + plural(r.zipOthers.length, 'file', 'files') + ', ' + fmtBytes(total) }), ul]));
+        el('summary', { text: trn(r.zipOthers.length, 'Also in the ZIP: {N} file, {SIZE}', 'Also in the ZIP: {N} files, {SIZE}', { SIZE: fmtBytes(total) }) }), ul]));
     }
     $('report').hidden = false;
   }
@@ -899,12 +944,15 @@
     showAlert('');
     var status = $('load-status');
     var before = status.textContent;
-    status.textContent = 'Opening ' + file.name;
+    function notOpened(why) {
+      showAlert(S.loaded ? W.gather([stillOpen(), tr('{FILE} could not be opened: {WHY}.', { FILE: file.name, WHY: why })]) : tr('{FILE} could not be opened. {WHY}.', { FILE: file.name, WHY: why }), !!S.loaded);
+    }
+    status.textContent = tr('Opening {FILE}', { FILE: file.name });
     await tick();
     var saved;
     try { saved = await C.readSavedFolder(file); } catch (e) {
       status.textContent = before;
-      showAlert(S.loaded ? S.loadedName + ' is still open. Nothing was lost. ' + file.name + ' could not be opened: ' + plainError(e) + '.' : file.name + ' could not be opened. ' + plainError(e) + '.', !!S.loaded);
+      notOpened(plainError(e));
       return;
     }
     // the originals the folder holds open only when every one it was made from is there, each with its
@@ -914,12 +962,12 @@
       var w = await matchWaiting(saved.record, saved.originals, true);
       if (w.wrong) {
         status.textContent = before;
-        showAlert(S.loaded ? S.loadedName + ' is still open. Nothing was lost. ' + file.name + ' could not be opened: This saved folder could not be read.' : file.name + ' could not be opened. This saved folder could not be read.', !!S.loaded);
+        notOpened(tr('This saved folder could not be read'));
         return;
       }
       if (w.files) saved.originals = w.files; else waitFor = w.missing;
     }
-    if (!(await askReplace('Open the folder'))) { status.textContent = before; return; }
+    if (!(await askReplace(tr('Open the folder')))) { status.textContent = before; return; }
     // the clerk's replies travel with the record until its export is read
     Object.defineProperty(saved.record, '__lifeMapFiles', { value: saved.lifeMapFiles || {}, enumerable: false });
     Object.defineProperty(saved.record, '__oldLifeMap', { value: saved.oldLifeMap || [], enumerable: false });
@@ -929,7 +977,7 @@
     var typed = { ci: $('ta-ci').value, mem: $('ta-mem').value };
     if ((typed.ci && typed.ci !== incoming.ci) || (typed.mem && typed.mem !== incoming.mem)) {
       if (typeof window.confirm === 'function' &&
-          !window.confirm('The paste boxes hold text that is not in ' + file.name + '. Opening it replaces that text.')) {
+          !window.confirm(pasteReplaced(file.name))) {
         status.textContent = before;
         return;
       }
@@ -948,6 +996,7 @@
       document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = !!ck[b.getAttribute('data-key')]; });
       var nm = C.givenNames(saved.record);
       setNames(nm.being, nm.steward);
+      setAiLanguage(saved.record.aiLanguage || 'en');
     }
     if (!(saved.record.given || []).length || !saved.originals.length || waitFor) {
       applyNotes();
@@ -962,8 +1011,8 @@
       $('report').hidden = true; $('conv-list').textContent = '';
       if ((saved.record.given || []).length) {
         S.pendingRestore = saved.record;
-        status.textContent = 'The export is not inside this folder. Choose the export file: ' + givenList(waitFor || saved.record.given) + '.';
-      } else status.textContent = 'The saved folder is open. It holds no export.';
+        status.textContent = tr('The export is not inside this folder. Choose the export file: {FILES}.', { FILES: givenList(waitFor || saved.record.given) });
+      } else status.textContent = tr('The saved folder is open. It holds no export.');
       syncSaveOff();
       clearLibraryResult();
       markSaved();
@@ -983,7 +1032,7 @@
     }
   }
 
-  var PASTED_NOT_BACK = 'The pasted text was not put back: its file is missing.';
+  var PASTED_NOT_BACK = tr('The pasted text was not put back: its file is missing.');
   function applyRestore(record) {
     var back = C.restoreChoices(S.loaded, record);
     S.chosen = {};
@@ -994,6 +1043,7 @@
     S.folderId = back.folderId;
     S.searchIndex = null;
     setNames(back.beingName, back.stewardName);
+    setAiLanguage(back.aiLanguage);
     var r = document.querySelector('input[name=vsize][value="' + back.volumeSize + '"]');
     if (r) r.checked = true;
     $('include-hidden').checked = back.includeHidden;
@@ -1009,23 +1059,23 @@
     markSaved();
     var notes = [];
     var mi = back.missing;
-    if (mi.conversations) notes.push(plural(mi.conversations, 'chosen conversation was', 'chosen conversations were') + ' not found in this export.');
-    if (mi.branches) notes.push(plural(mi.branches, 'chosen version was', 'chosen versions were') + ' not found in this export.');
-    if (mi.leftOut) notes.push(plural(mi.leftOut, 'left-out message was', 'left-out messages were') + ' not found in this export.');
-    if (mi.cuts) notes.push(plural(mi.cuts, 'cut passage did', 'cut passages did') + ' not match this export and ' + (mi.cuts === 1 ? 'was' : 'were') + ' not applied.');
+    if (mi.conversations) notes.push(trn(mi.conversations, '{N} chosen conversation was not found in this export.', '{N} chosen conversations were not found in this export.'));
+    if (mi.branches) notes.push(trn(mi.branches, '{N} chosen version was not found in this export.', '{N} chosen versions were not found in this export.'));
+    if (mi.leftOut) notes.push(trn(mi.leftOut, '{N} left-out message was not found in this export.', '{N} left-out messages were not found in this export.'));
+    if (mi.cuts) notes.push(trn(mi.cuts, '{N} cut passage did not match this export and was not applied.', '{N} cut passages did not match this export and were not applied.'));
     // saved work that could not be put back is named too
     var cd = S.console.dropped || {};
-    if (S.further.dropped) notes.push('Going further was not put back: its file is missing or changed.');
-    if (S.oldLifeMap) notes.push('The Life Map step has changed: the Life Map saved earlier is kept as it was, in Life Map/.');
+    if (S.further.dropped) notes.push(tr('Going further was not put back: its file is missing or changed.'));
+    if (S.oldLifeMap) notes.push(tr('The Life Map step has changed: the Life Map saved earlier is kept as it was, in Life Map/.'));
     if (cd.old) notes.push(OLD_NOT_BACK);
-    if (cd.edits) notes.push(plural(cd.edits, 'edit to the Console was', 'edits to the Console were') + ' not put back.');
-    if (cd.passages) notes.push(plural(cd.passages, 'passage for the Console was', 'passages for the Console were') + ' not put back.');
-    if (cd.own) notes.push('The Console you already had was not put back: its file is missing or changed.');
-    if (cd.docs) notes.push(plural(cd.docs, 'other document was', 'other documents were') + ' not put back: ' + (cd.docs === 1 ? 'its file is' : 'their files are') + ' missing or changed.');
+    if (cd.edits) notes.push(trn(cd.edits, '{N} edit to the Console was not put back.', '{N} edits to the Console were not put back.'));
+    if (cd.passages) notes.push(trn(cd.passages, '{N} passage for the Console was not put back.', '{N} passages for the Console were not put back.'));
+    if (cd.own) notes.push(tr('The Console you already had was not put back: its file is missing or changed.'));
+    if (cd.docs) notes.push(trn(cd.docs, '{N} other document was not put back: its file is missing or changed.', '{N} other documents were not put back: their files are missing or changed.'));
     if (record.__handMissing) notes.push(PASTED_NOT_BACK);
-    $('load-status').textContent = 'The saved folder is open.' + (notes.length ? ' ' + notes.join(' ') : '');
+    $('load-status').textContent = W.gather([tr('The saved folder is open.')].concat(notes));
     // what could not be put back is said above every step too, where the person lands, until closed
-    if (notes.length) showAlert(notes.join(' '));
+    if (notes.length) showAlert(W.gather(notes));
     clearLibraryResult();
   }
 
@@ -1077,31 +1127,31 @@
       var box = el('input', { type: 'checkbox', id: id });
       box.checked = !!S.chosen[c.key];
       box.addEventListener('change', function () { setChosen(c.key, box.checked); });
-      var meta = C.dateRange(t.first, t.last, zone()) + ' | ' + plural(count, 'message', 'messages') + (models.length ? ' | ' + models.join(', ') : '') +
-        (c.format === 'pasted' ? ' | pasted' + (c.app ? ' from ' + c.app : '') : '') +
-        (c.group && c.group.name ? ' | ' + KIND_WORD[c.group.kind] + ' "' + c.group.name + '"' : c.group && c.group.kind === 'project' ? ' | in a project' : c.group && c.group.kind === 'gpt' ? ' | in a custom GPT' : '');
+      var meta = [C.dateRange(t.first, t.last, zone()), trn(count, '{N} message', '{N} messages'), models.length ? W.commas(models) : null,
+        c.format !== 'pasted' ? null : c.app ? tr('pasted from {APP}', { APP: c.app }) : tr('pasted', null, 'beside a chat in the list: it was pasted by hand'),
+        c.group && c.group.name ? W.fill(KIND_NAMED[c.group.kind], { NAME: c.group.name }) : c.group && c.group.kind === 'project' ? tr('in a project') : c.group && c.group.kind === 'gpt' ? tr('in a custom GPT') : null].filter(Boolean).join(' | ');
       var starts = !!picking && picking.first === c.key;
-      var read = el('button', { type: 'button', cls: 'button small read', text: 'Read', 'aria-label': 'Read ' + c.title, 'data-key': c.key, onclick: function () { openReader(c.key); } });
-      if (c.format === 'pasted' && !S.example && !picking) read = el('span', { cls: 'row-acts' }, [el('button', { type: 'button', cls: 'button small', text: 'Edit', 'aria-label': 'Edit ' + c.title, onclick: function () { correctPasted(c.key); } }), read]);
-      var word = picking && picking.first ? 'To here' : 'From here';
+      var read = el('button', { type: 'button', cls: 'button small read', text: tr('Read', null, 'button: open this chat to read it'), 'aria-label': tr('Read {TITLE}', { TITLE: c.title }, 'button: open this chat to read it'), 'data-key': c.key, onclick: function () { openReader(c.key); } });
+      if (c.format === 'pasted' && !S.example && !picking) read = el('span', { cls: 'row-acts' }, [el('button', { type: 'button', cls: 'button small', text: tr('Edit'), 'aria-label': tr('Edit {TITLE}', { TITLE: c.title }), onclick: function () { correctPasted(c.key); } }), read]);
+      var toHere = !!(picking && picking.first);
       list.appendChild(el('li', starts ? { cls: 'starts' } : null, [
         box,
         el('label', { for: id, cls: 'title' }, [c.title,
           // the tag says what it means when pointed at
-          c.branchPoints ? el('span', { cls: 'tag', text: 'Has other versions', title: 'Some messages were edited or answered again. Read shows each version.' }) : null,
-          hasCuts(c.key) ? el('span', { cls: 'tag', text: 'Some left out' }) : null,
-          starts ? el('span', { cls: 'tag', text: 'Starts here' }) : null]),
+          c.branchPoints ? el('span', { cls: 'tag', text: tr('Has other versions'), title: tr('Some messages were edited or answered again. Read shows each version.', null, 'Read is the button beside it') }) : null,
+          hasCuts(c.key) ? el('span', { cls: 'tag', text: tr('Some left out', null, 'beside a chat: some of its messages are left out') }) : null,
+          starts ? el('span', { cls: 'tag', text: tr('Starts here') }) : null]),
         !pickable || starts ? read : el('span', { cls: 'row-acts' }, [
-          el('button', { type: 'button', cls: 'button small', text: word, 'aria-label': word + ', ' + c.title, onclick: function () { pickStretch(c.key); } }), read]),
+          el('button', { type: 'button', cls: 'button small', text: toHere ? tr('To here') : tr('From here'), 'aria-label': toHere ? tr('To here, {TITLE}', { TITLE: c.title }) : tr('From here, {TITLE}', { TITLE: c.title }), onclick: function () { pickStretch(c.key); } }), read]),
         el('div', { cls: 'meta', text: meta })
       ]));
     });
     $('show-more').hidden = convs.length <= S.shown;
     // the count only when there are more to show; never a negative number in the hidden button
-    $('show-more').textContent = convs.length > S.shown ? 'Show ' + C.fmtNum(Math.min(PAGE, convs.length - S.shown)) + ' more' : 'Show more';
+    $('show-more').textContent = convs.length > S.shown ? trn(Math.min(PAGE, convs.length - S.shown), 'Show {N} more', 'Show {N} more') : tr('Show more');
     var shownCount = convs.length, narrowed = S.search.trim() || filtersSet();
-    $('select-all').textContent = narrowed ? 'Select all ' + C.fmtNum(shownCount) + ' shown' : 'Select all';
-    $('select-none').textContent = narrowed ? 'Select none of the ' + C.fmtNum(shownCount) + ' shown' : 'Select none';
+    $('select-all').textContent = narrowed ? trn(shownCount, 'Select all {N} shown', 'Select all {N} shown') : tr('Select all');
+    $('select-none').textContent = narrowed ? trn(shownCount, 'Select none of the {N} shown', 'Select none of the {N} shown') : tr('Select none');
     renderFilters();
     renderStretch();
     updateCount();
@@ -1110,7 +1160,7 @@
   /* A stretch of the list: the first one, then the last, and every conversation shown between them is ticked. */
   function shortTitle(key) {
     var c = S.loaded.conversations.filter(function (x) { return x.key === key; })[0], t = c ? c.title : '';
-    return '"' + (t.length > 50 ? t.slice(0, 49) + '...' : t) + '"';
+    return quoted(t);
   }
 
   function renderStretch() {
@@ -1119,13 +1169,16 @@
     bar.hidden = !s;
     bar.textContent = '';
     if (!s) return;
-    var line = s.done ? (s.done.keys.length ? 'Selected ' + C.fmtNum(s.done.keys.length) + (s.done.more ? ' more' : '') + (s.done.keys.length === 1 ? ' conversation' : ' conversations') : 'All of these were selected already') + ', from ' + shortTitle(s.done.from) + ' to ' + shortTitle(s.done.to) + '.'
-      : !s.first ? 'Press From here where you want to start.' + (S.search.trim() || filtersSet() ? ' Only conversations shown in this list are selected.' : '')
-      : S.order.indexOf(s.first) < 0 ? 'The range starts at ' + shortTitle(s.first) + ', which is not in the list shown. Clear the search and filters to pick where it ends.'
-      : 'The range starts at ' + shortTitle(s.first) + '. Press To here on the last conversation.';
+    var line, d = s.done, k = d && d.keys.length, ends = d && { FIRST: shortTitle(d.from), LAST: shortTitle(d.to) };
+    if (d && !k) line = tr('All of these were selected already, from {FIRST} to {LAST}.', ends);
+    else if (d && d.more) line = trn(k, 'Selected {N} more conversation, from {FIRST} to {LAST}.', 'Selected {N} more conversations, from {FIRST} to {LAST}.', ends);
+    else if (d) line = trn(k, 'Selected {N} conversation, from {FIRST} to {LAST}.', 'Selected {N} conversations, from {FIRST} to {LAST}.', ends);
+    else if (!s.first) line = W.gather([tr('Press From here where you want to start.', null, 'From here is the button'), S.search.trim() || filtersSet() ? tr('Only conversations shown in this list are selected.') : null]);
+    else if (S.order.indexOf(s.first) < 0) line = tr('The range starts at {TITLE}, which is not in the list shown. Clear the search and filters to pick where it ends.', { TITLE: shortTitle(s.first) });
+    else line = tr('The range starts at {TITLE}. Press To here on the last conversation.', { TITLE: shortTitle(s.first) }, 'To here is the button');
     bar.appendChild(el('span', { text: line }));
     if (s.done && !s.done.keys.length) return;
-    bar.appendChild(el('button', { type: 'button', cls: 'button small', id: 'stretch-stop', text: s.done ? 'Undo' : 'Cancel', onclick: s.done ? undoStretch : function () { setStretch(null, 'pick-stretch'); } }));
+    bar.appendChild(el('button', { type: 'button', cls: 'button small', id: 'stretch-stop', text: s.done ? tr('Undo') : tr('Cancel'), onclick: s.done ? undoStretch : function () { setStretch(null, 'pick-stretch'); } }));
   }
 
   // the list is drawn again: it stays where it was scrolled to, and focus goes to what comes next
@@ -1165,13 +1218,17 @@
     for (var k in S.chosen) if (S.chosen[k]) n++;
     var total = S.loaded.conversations.length;
     var listed = Math.min(S.shown, S.order.length);
-    $('chosen-count').textContent = C.fmtNum(S.order.length) + ' shown of ' + C.fmtNum(total) +
-      (listed < S.order.length ? ' (' + C.fmtNum(listed) + ' on screen)' : '') + '. ' + C.fmtNum(n) + ' selected.';
+    $('chosen-count').textContent = W.gather([listed < S.order.length ? trn(S.order.length, '{N} shown of {TOTAL} ({ON SCREEN} on screen).', '{N} shown of {TOTAL} ({ON SCREEN} on screen).', { TOTAL: W.num(total), 'ON SCREEN': W.num(listed) })
+      : trn(S.order.length, '{N} shown of {TOTAL}.', '{N} shown of {TOTAL}.', { TOTAL: W.num(total) }), trn(n, '{N} selected.', '{N} selected.')]);
   }
 
   /* ------------------------------------------------------------ filters */
 
-  var KIND_WORD = { project: 'project', gpt: 'custom GPT', folder: 'folder', gem: 'Gem', notebook: 'Notebook' };
+  var KIND_NAMED = { project: tr('project "{NAME}"'), gpt: tr('custom GPT "{NAME}"'), folder: tr('folder "{NAME}"'), gem: tr('Gem "{NAME}"'), notebook: tr('Notebook "{NAME}"') };
+  var KIND_BEGINS = { project: tr('project that begins with "{WORDS}"'), gpt: tr('custom GPT that begins with "{WORDS}"'), folder: tr('folder that begins with "{WORDS}"'),
+    gem: tr('Gem that begins with "{WORDS}"'), notebook: tr('Notebook that begins with "{WORDS}"') };
+  var groupsAre = 'gpt'; // what the groups of this history are, for the group filter's words: 'folder', 'gem' (or notebook), or 'gpt' (or project)
+  var DATE_BAD = tr('This date cannot be read, so it filters nothing.'), DATE_BEFORE = tr('This date is before From, so it filters nothing.');
 
   function option(value, text) { var o = el('option', { value: value, text: text }); return o; }
 
@@ -1184,16 +1241,17 @@
       var models = C.modelCounts(convs, factsOf), groups = C.groupsOf(convs, factsOf);
       S.groups = groups;
       var fm = $('f-model'); fm.textContent = '';
-      fm.appendChild(option('', 'Any model'));
-      models.forEach(function (m) { fm.appendChild(option(m.name, m.name + ': ' + plural(m.count, 'conversation', 'conversations'))); });
-      if (S.filters.model && !models.some(function (m) { return m.name === S.filters.model; })) fm.appendChild(option(S.filters.model, S.filters.model + ': 0 conversations'));
+      fm.appendChild(option('', tr('Any model')));
+      models.forEach(function (m) { fm.appendChild(option(m.name, trn(m.count, '{MODEL}: {N} conversation', '{MODEL}: {N} conversations', { MODEL: m.name }))); });
+      if (S.filters.model && !models.some(function (m) { return m.name === S.filters.model; })) fm.appendChild(option(S.filters.model, trn(0, '{MODEL}: {N} conversation', '{MODEL}: {N} conversations', { MODEL: S.filters.model })));
       $('f-model-field').hidden = !models.length;
       var fg = $('f-group'); fg.textContent = '';
       var folders = groups.length && groups.every(function (g) { return g.kind === 'folder'; });
       var gems = groups.length && groups.every(function (g) { return g.kind === 'gem' || g.kind === 'notebook'; });
-      $('f-group-label').textContent = folders ? 'Folder' : gems ? 'Gem or notebook' : 'Custom GPT or project';
-      fg.appendChild(option('', 'Any'));
-      fg.appendChild(option(C.NO_GROUP, 'None'));
+      groupsAre = folders ? 'folder' : gems ? 'gem' : 'gpt';
+      $('f-group-label').textContent = folders ? tr('Folder') : gems ? tr('Gem or notebook') : tr('Custom GPT or project');
+      fg.appendChild(option('', tr('Any', null, 'in a filter: any folder, project or Gem, or none')));
+      fg.appendChild(option(C.NO_GROUP, tr('None', null, 'in a filter: only chats in no folder, project or Gem')));
       groups.forEach(function (g) { fg.appendChild(option(g.id, C.groupLabel(g))); });
       $('f-group-field').hidden = !groups.length;
     }
@@ -1221,7 +1279,7 @@
   function dateBox(k, settle) {
     var box = $('f-' + k), v = readDate(box.value, k === 'to');
     var bad = v === null;
-    if (bad && settle) $('f-' + k + '-bad').textContent = 'This date cannot be read, so it filters nothing.';
+    if (bad && settle) $('f-' + k + '-bad').textContent = DATE_BAD;
     if (settle || !bad) {
       $('f-' + k + '-bad').hidden = !bad;
       if (bad) box.setAttribute('aria-invalid', 'true'); else if (box.removeAttribute) box.removeAttribute('aria-invalid');
@@ -1238,25 +1296,25 @@
 
   function filtersLine() {
     var f = S.filters, parts = [];
-    if (f.model) parts.push('model ' + f.model);
-    if (f.group === C.NO_GROUP) parts.push($('f-group-label').textContent === 'Folder' ? 'no folder' : $('f-group-label').textContent === 'Gem or notebook' ? 'no Gem or notebook' : 'no custom GPT or project');
+    if (f.model) parts.push(tr('model {MODEL}', { MODEL: f.model }));
+    if (f.group === C.NO_GROUP) parts.push(groupsAre === 'folder' ? tr('no folder') : groupsAre === 'gem' ? tr('no Gem or notebook') : tr('no custom GPT or project'));
     else if (f.group) {
       var g = (S.groups || []).filter(function (x) { return x.id === f.group; })[0];
-      parts.push(g && g.name ? KIND_WORD[g.kind] + ' "' + g.name + '"' : g ? KIND_WORD[g.kind] + ' that begins with "' + (g.hint.length > 60 ? g.hint.slice(0, 59) + '...' : g.hint) + '"' : 'a group not in this file');
+      parts.push(g && g.name ? W.fill(KIND_NAMED[g.kind], { NAME: g.name }) : g ? W.fill(KIND_BEGINS[g.kind], { WORDS: g.hint.length > 60 ? g.hint.slice(0, 59) + '...' : g.hint }) : tr('a group not in this file'));
     }
-    if (f.ticked) parts.push(f.ticked === 'yes' ? 'selected' : 'not selected');
+    if (f.ticked) parts.push(f.ticked === 'yes' ? tr('selected', null, 'a filter that is on: only selected chats') : tr('not selected', null, 'a filter that is on: only chats that are not selected'));
     var af = activeFilters();
-    if (af.from) parts.push('from ' + af.from);
-    if (af.to) parts.push('to ' + af.to);
-    return parts.length ? 'Filters on: ' + parts.join(', ') + '.' : '';
+    if (af.from) parts.push(tr('from {DATE}', { DATE: af.from }));
+    if (af.to) parts.push(tr('to {DATE}', { DATE: af.to }));
+    return parts.length ? tr('Filters on: {LIST}.', { LIST: W.commas(parts) }) : '';
   }
 
   function renderFiltersOn() {
     var line = filtersLine();
     // a To before From filters nothing, and the line beside it says so
     var rev = activeFilters().reversed;
-    if (rev || $('f-to-bad').textContent === 'This date is before From, so it filters nothing.') {
-      $('f-to-bad').textContent = rev ? 'This date is before From, so it filters nothing.' : 'This date cannot be read, so it filters nothing.';
+    if (rev || $('f-to-bad').textContent === DATE_BEFORE) {
+      $('f-to-bad').textContent = rev ? DATE_BEFORE : DATE_BAD;
       if (rev) $('f-to-bad').hidden = false; else if (readDate($('f-to').value, true) !== null) $('f-to-bad').hidden = true;
     }
     $('filters-on').hidden = !line;
@@ -1310,14 +1368,14 @@
       unsaved: unsaved,
       state: keep,
       form: {
-        being: $('being-name').value, steward: $('steward-name').value, search: $('search').value, sort: $('sort').value,
+        being: $('being-name').value, steward: $('steward-name').value, aiLanguage: S.aiLanguage, search: $('search').value, sort: $('sort').value,
         hidden: $('include-hidden').checked, size: (document.querySelector('input[name=vsize]:checked') || {}).value,
         status: $('load-status').textContent, report: !$('report').hidden,
         // the steward's own notes are kept aside: the example has its own, empty ones
         ci: $('ta-ci').value, mem: $('ta-mem').value, checklist: checklist(), pasteNote: $('paste-note').textContent
       }
     };
-    setNames('', ''); $('search').value = ''; S.search = '';
+    setNames('', ''); setAiLanguage(pageLanguage()); $('search').value = ''; S.search = '';
     $('ta-ci').value = ''; $('ta-mem').value = ''; $('paste-note').textContent = '';
     document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = false; });
     var ex = window.PresenceExample;
@@ -1338,7 +1396,7 @@
     if ($('reader').open) $('reader').close();
     Object.keys(ex.state).forEach(function (k) { S[k] = ex.state[k]; });
     S.example = null; S.searchIndex = null; S.shown = PAGE; S.rangeStart = null; S.cutOpen = null;
-    $('being-name').value = ex.form.being; $('steward-name').value = ex.form.steward;
+    $('being-name').value = ex.form.being; $('steward-name').value = ex.form.steward; setAiLanguage(ex.form.aiLanguage);
     $('ta-ci').value = ex.form.ci; $('ta-mem').value = ex.form.mem; $('paste-note').textContent = ex.form.pasteNote;
     document.querySelectorAll('.checklist input[type=checkbox]').forEach(function (b) { b.checked = !!ex.form.checklist[b.getAttribute('data-key')]; });
     S.hashing = S.loaded ? S.loaded.hashing : null;
@@ -1389,10 +1447,10 @@
   async function readAgain(files, tickId) {
     var status = $('load-status'), before = S.loaded, base = status.textContent, loaded;
     try {
-      loaded = await C.loadExport(files, async function (step, name) { status.textContent = step === 'zip' ? 'Reading the ZIP file' : 'Reading ' + name; await tick(); });
+      loaded = await C.loadExport(files, async function (step, name) { status.textContent = step === 'zip' ? tr('Reading the ZIP file') : tr('Reading {FILE}', { FILE: name }); await tick(); });
     } catch (e) {
       status.textContent = base;
-      showAlert(notReadLine('The file added', e && e.savedFolder ? 'This is a ZIP saved by this page' : plainError(e)), true);
+      showAlert(W.gather([stillOpen(), tr('The file added could not be read as a chat file: {WHY}.', { WHY: e && e.savedFolder ? tr('This is a ZIP saved by this page') : plainError(e) })]), true);
       return false;
     }
     if (S.loaded !== before) return false;
@@ -1419,10 +1477,11 @@
     });
     S.loaded = loaded; S.loadedName = fileList(files); S.hashes = {}; S.searchIndex = null; S.stretch = null; S.rangeStart = null; S.cutOpen = null; S.shown = PAGE;
     status.textContent = '';
-    var names3 = lost.slice(0, 3).map(function (t) { return '"' + (t.length > 50 ? t.slice(0, 49) + '...' : t) + '"'; });
-    if (lost.length > 3) names3.push(C.fmtNum(lost.length - 3) + ' more');
-    showAlert(again ? 'Please read this chat again, and select it if you want it in the Library. Some words you left out may be back.'
-      : lost.length ? plural(lost.length, 'selected conversation has', 'selected conversations have') + ' changed with the file added, and ' + (lost.length === 1 ? 'is' : 'are') + ' not selected now: ' + listAnd(names3) + '. Read ' + (lost.length === 1 ? 'it' : 'them') + ' again, and select what you want.' : '', true);
+    var names3 = lost.slice(0, 3).map(quoted);
+    if (lost.length > 3) names3.push(andMore(lost.length - 3));
+    showAlert(again ? tr('Please read this chat again, and select it if you want it in the Library. Some words you left out may be back.')
+      : lost.length ? trn(lost.length, '{N} selected conversation has changed with the file added, and is not selected now: {LIST}. Read it again, and select what you want.',
+        '{N} selected conversations have changed with the file added, and are not selected now: {LIST}. Read them again, and select what you want.', { LIST: W.list(names3) }) : '', true);
     renderReport(); renderList(); clearLibraryResult(); syncSaveOff();
     loaded.hashing = hashGiven(loaded, ''); S.hashing = loaded.hashing;
     if (!$('step-save').hidden) showFound();
@@ -1466,12 +1525,12 @@
 
   function findSpeakers() {
     var text = $('paste-text').value;
-    if (!text.trim()) { pasteSay('Paste the chat in the box first.'); $('paste-text').focus(); return; }
+    if (!text.trim()) { pasteSay(tr('Paste the chat in the box first.')); $('paste-text').focus(); return; }
     // the same text and names as before: what was put right by hand stays
     if (!P.messages || P.read !== text || P.names !== pasteNames()) {
-      if (P.messages && (P.undo.length || pasteEditing()) && typeof window.confirm === 'function' && !window.confirm('Find who spoke again? What you put right by hand is replaced.')) return;
+      if (P.messages && (P.undo.length || pasteEditing()) && typeof window.confirm === 'function' && !window.confirm(tr('Find who spoke again? What you put right by hand is replaced.'))) return;
       var g = C.guessSpeakers(text, { you: $('paste-you').value, ai: $('paste-ai').value });
-      if (!g.messages.length) { pasteSay('This text holds only names and buttons.'); return; }
+      if (!g.messages.length) { pasteSay(tr('This text holds only names and buttons.')); return; }
       P.messages = g.messages; P.left = g.left; P.how = g.how; P.read = text; P.names = pasteNames(); P.guessed = true; P.undo = []; P.split = null; P.open = {};
       if (!$('paste-title').value.trim()) {
         var first = g.messages[0].lines[0].trim();
@@ -1503,20 +1562,20 @@
 
   function renderPaste(focusAt) {
     var step2 = !!P.messages && !P.back, edit = pasteEditing();
-    $('h-paste').textContent = edit ? 'Edit a pasted chat' : 'Paste a chat';
-    $('paste-close').textContent = edit ? 'Cancel' : 'Close';
+    $('h-paste').textContent = edit ? tr('Edit a pasted chat') : tr('Paste a chat');
+    $('paste-close').textContent = edit ? tr('Cancel') : tr('Close', null, 'button: close this box');
     $('paste-step-text').hidden = step2; $('paste-step-who').hidden = !step2;
     $('paste-find').hidden = step2; $('paste-add').hidden = !step2; $('paste-back').hidden = !step2;
     $('paste-remove').hidden = !step2 || P.file === null || !S.loaded || S.loaded.given.length < 2;
-    $('paste-add').textContent = edit ? 'Keep the changes' : 'Add this chat';
+    $('paste-add').textContent = edit ? tr('Keep the changes') : tr('Add this chat');
     if (!step2) return;
-    var nm = { you: $('steward-name').value.trim() || 'You', ai: $('being-name').value.trim() || 'Your AI' };
+    var nm = { you: $('steward-name').value.trim() || tr('You', null, 'button: the person wrote this message'), ai: $('being-name').value.trim() || NO_NAME_START };
     var n = P.messages.length, buttons = P.left.length;
-    $('paste-found').textContent = (P.how || n > 1 ? plural(n, 'message', 'messages') + '. ' + (edit && !P.guessed ? '' : 'This is a first guess. ') + 'Check who spoke, and where each message starts. If one holds words from both of you, press Split.'
-      : P.messages[0].lines.filter(function (l) { return l.trim(); }).length > 1 ? 'Nothing in the text says who spoke. Press Split to mark where each message starts.'
-      : 'Choose who said this. If it holds two messages, go back and start the second on a new line.');
+    $('paste-found').textContent = P.how || n > 1 ? W.gather([trn(n, '{N} message.', '{N} messages.'), edit && !P.guessed ? null : tr('This is a first guess.'), tr('Check who spoke, and where each message starts. If one holds words from both of you, press Split.')])
+      : P.messages[0].lines.filter(function (l) { return l.trim(); }).length > 1 ? tr('Nothing in the text says who spoke. Press Split to mark where each message starts.')
+      : tr('Choose who said this. If it holds two messages, go back and start the second on a new line.');
     $('paste-left').hidden = !buttons;
-    $('paste-left-words').textContent = plural(buttons, 'name or button of the app was', 'names and buttons of the app were') + ' left out';
+    $('paste-left-words').textContent = trn(buttons, '{N} name or button of the app was left out', '{N} names and buttons of the app were left out');
     $('paste-left-list').textContent = P.left.map(function (l) { return l.trim(); }).join('\n');
     $('paste-undo').hidden = !P.undo.length;
     var box = $('paste-messages'), at = $('paste-body').scrollTop;
@@ -1524,23 +1583,23 @@
     P.messages.forEach(function (m, i) {
       var splitting = P.split === i, num = i + 1;
       var who = ['you', 'ai'].map(function (w) {
-        return el('button', { type: 'button', cls: 'button small' + (m.who === w ? ' primary' : ''), text: nm[w], 'aria-pressed': m.who === w ? 'true' : 'false', 'aria-label': 'Message ' + num + ' is by ' + nm[w],
+        return el('button', { type: 'button', cls: 'button small' + (m.who === w ? ' primary' : ''), text: nm[w], 'aria-pressed': m.who === w ? 'true' : 'false', 'aria-label': tr('Message {N} is by {NAME}', { N: num, NAME: nm[w] }),
           onclick: function () { if (m.who !== w) pasteChange(function (l) { l[i] = { who: w, lines: m.lines }; }, i); } });
       });
       var words = [];
       m.lines.forEach(function (l, k) { if (l.trim()) words.push(k); });
       var acts = [];
-      if (words.length > 1) acts.push(el('button', { type: 'button', cls: 'button small', text: splitting ? 'Cancel the split' : 'Split', 'aria-label': (splitting ? 'Cancel the split of' : 'Split') + ' message ' + num,
+      if (words.length > 1) acts.push(el('button', { type: 'button', cls: 'button small', text: splitting ? tr('Cancel the split') : tr('Split', null, 'button: make two messages of this one'), 'aria-label': splitting ? tr('Cancel the split of message {N}', { N: num }) : tr('Split message {N}', { N: num }),
         onclick: function () { P.split = splitting ? null : i; renderPaste(i); } }));
-      if (i > 0) acts.push(el('button', { type: 'button', cls: 'button small', text: 'Join to the one above', 'aria-label': 'Join message ' + num + ' to the one above', onclick: function () { pasteChange(function (l) { joinInto(l, i); }, i - 1); } }));
-      var card = el('article', { cls: 'msg pm ' + (m.who === 'you' ? 'steward' : 'being'), 'aria-label': 'Message ' + num, tabindex: '-1' }, [el('div', { cls: 'actions' }, who.concat(acts))]);
-      if (splitting) card.appendChild(el('p', { cls: 'nt', text: 'Press New message where the next message starts.' }));
+      if (i > 0) acts.push(el('button', { type: 'button', cls: 'button small', text: tr('Join to the one above'), 'aria-label': tr('Join message {N} to the one above', { N: num }), onclick: function () { pasteChange(function (l) { joinInto(l, i); }, i - 1); } }));
+      var card = el('article', { cls: 'msg pm ' + (m.who === 'you' ? 'steward' : 'being'), 'aria-label': tr('Message {N}', { N: num }), tabindex: '-1' }, [el('div', { cls: 'actions' }, who.concat(acts))]);
+      if (splitting) card.appendChild(el('p', { cls: 'nt', text: tr('Press New message where the next message starts.', null, 'New message is the button') }));
       var all = splitting || P.open[i] || words.length <= 9;
       words.forEach(function (k, w) {
-        if (!all && w === 4) card.appendChild(el('button', { type: 'button', cls: 'button small quiet', text: 'Show ' + C.fmtNum(words.length - 8) + ' more lines', onclick: function () { P.open[i] = true; renderPaste(i); } }));
+        if (!all && w === 4) card.appendChild(el('button', { type: 'button', cls: 'button small quiet', text: trn(words.length - 8, 'Show {N} more line', 'Show {N} more lines'), onclick: function () { P.open[i] = true; renderPaste(i); } }));
         if (!all && w >= 4 && w < words.length - 4) return;
         card.appendChild(el('div', { cls: 'pl' }, [
-          splitting && w > 0 ? el('button', { type: 'button', cls: 'button small', text: 'New message', 'aria-label': 'New message starts at: ' + m.lines[k].slice(0, 60), onclick: function () { splitAt(i, k); } }) : null,
+          splitting && w > 0 ? el('button', { type: 'button', cls: 'button small', text: tr('New message'), 'aria-label': tr('New message starts at: {WORDS}', { WORDS: m.lines[k].slice(0, 60) }), onclick: function () { splitAt(i, k); } }) : null,
           el('div', { cls: 'text', text: m.lines[k] })]));
       });
       box.appendChild(card);
@@ -1552,9 +1611,9 @@
   }
 
   async function addPasted() {
-    if (pasteEditing() && P.of !== S.loaded) { pasteSay('That chat is no longer open. Nothing was changed.'); return false; }
+    if (pasteEditing() && P.of !== S.loaded) { pasteSay(tr('That chat is no longer open. Nothing was changed.')); return false; }
     var day = $('paste-day').value.trim();
-    if (day && !C.goodDay(day)) { pasteSay('Write the date like 2026-03-01, or leave it empty.'); $('paste-day').focus(); return false; }
+    if (day && !C.goodDay(day)) { pasteSay(tr('Write the date like 2026-03-01, or leave it empty.')); $('paste-day').focus(); return false; }
     var text = C.pastedChat({ id: P.id, title: $('paste-title').value.trim(), app: $('paste-app').value.trim(), day: day, pasted: P.read, messages: P.messages });
     var taken = {}, n = 1, name;
     if (S.loaded) S.loaded.given.forEach(function (g, i) { if (i !== P.file) taken[g.name] = true; });
@@ -1567,7 +1626,7 @@
       if (P.file === null) blobs.push(file); else blobs[P.file] = file;
       ok = await readAgain(blobs, P.id);
     } else ok = await loadFiles([file]);
-    if (!ok) { pasteSay('The chat was not added. ' + $('alert-text').textContent); return false; }
+    if (!ok) { pasteSay(W.gather([tr('The chat was not added.'), $('alert-text').textContent])); return false; }
     P = null;
     $('paste-text').value = '';
     $('paste-box').close();
@@ -1575,13 +1634,13 @@
     return true;
   }
   async function removePasted() {
-    if (P.of !== S.loaded) { pasteSay('That chat is no longer open. Nothing was changed.'); return; }
-    if (typeof window.confirm === 'function' && !window.confirm('Take this pasted chat out? The text pasted for it goes with it.')) return;
+    if (P.of !== S.loaded) { pasteSay(tr('That chat is no longer open. Nothing was changed.')); return; }
+    if (typeof window.confirm === 'function' && !window.confirm(tr('Take this pasted chat out? The text pasted for it goes with it.'))) return;
     if (await readAgain(givenBlobs().filter(function (b, i) { return i !== P.file; }))) { P = null; $('paste-text').value = ''; $('paste-box').close(); }
   }
   /* Closing the box keeps a new paste for later. An edit ends there, and nothing of it is kept. */
   function closePaste() {
-    if (pasteEditing() && P.undo.length && typeof window.confirm === 'function' && !window.confirm('Leave this chat as it was? What you changed is not kept.')) return false;
+    if (pasteEditing() && P.undo.length && typeof window.confirm === 'function' && !window.confirm(tr('Leave this chat as it was? What you changed is not kept.'))) return false;
     if (pasteEditing()) { P = null; $('paste-text').value = ''; }
     $('paste-box').close();
     return true;
@@ -1604,7 +1663,7 @@
     readerKey = key;
     S.rangeStart = null; S.cutOpen = null;
     var c = byKey(key);
-    $('reader-title').textContent = c.title;
+    $('reader-title').textContent = SHOWN.title(c.title);
     $('reader-example').hidden = !S.example;
     $('reader-example').textContent = S.example ? window.PresenceExample.BANNER : '';
     $('reader-chosen').checked = !!S.chosen[key];
@@ -1636,7 +1695,7 @@
         var a = Math.max(c.start, pos), b = Math.min(c.end, to);
         if (b <= a) return;
         if (a > pos) into.appendChild(document.createTextNode(text.slice(pos, a)));
-        into.appendChild(el('del', { cls: 'cut', title: 'Left out by you', text: text.slice(a, b) }));
+        into.appendChild(el('del', { cls: 'cut', title: tr('Left out by you'), text: text.slice(a, b) }));
         pos = b;
       });
       if (pos < to) into.appendChild(document.createTextNode(text.slice(pos, to)));
@@ -1646,25 +1705,33 @@
       if (b.start > last) put(frag, last, b.start);
       var raw = el('div', { cls: 'raw' });
       put(raw, b.start, b.end);
-      frag.appendChild(el('details', null, [el('summary', { text: C.blockLabel(b.type) }), raw]));
+      frag.appendChild(el('details', null, [el('summary', { text: SHOWN.block(b.type) }), raw]));
       last = b.end;
     });
     if (last < text.length) put(frag, last, text.length);
     return frag;
   }
 
+  /* What src/core.js writes into the volumes is the same in every language; for the screen it has a twin of each, in the page's
+     language. (Where a twin is not there yet, the volumes' own words stand in; once it is, what follows each || can go.) */
+  var SHOWN = { date: C.fmtDateShown, dateTime: C.fmtDateTimeShown, range: C.dateRangeShown,
+    speaker: C.speakerShown, nonText: C.nonTextShown, block: C.blockLabelShown,
+    kind: C.kindShown, label: C.partLabelShown, note: C.noteShown, title: C.titleShown };
+  /* The AI's name in the middle of a sentence, or "your AI". */
+  function aiShown() { return $('being-name').value.trim() || tr('your AI'); }
+
   function renderMessageBody(m, partCuts) {
     var wrap = el('div');
     var n = m.parts.length;
     if (!C.hasWords(m) && !m.parts.some(function (p) { return p.type !== 'text'; })) {
-      wrap.appendChild(el('div', { cls: 'nt', text: '[No words in this message]' }));
+      wrap.appendChild(el('div', { cls: 'nt', text: tr('[No words in this message]') }));
       return wrap;
     }
     m.parts.forEach(function (p, i) {
-      var pre = n > 1 ? 'Part ' + (i + 1) + ' of ' + n + ', ' : '';
-      if (p.type === 'media') { wrap.appendChild(el('div', { cls: 'nt', text: '[' + pre + p.kind + ', not shown as text]' })); return; }
-      if (p.type === 'tool') { wrap.appendChild(el('div', { cls: 'nt', text: '[' + pre + 'tool item (' + p.kind + '), not shown as text]' })); return; }
-      if (n > 1 || p.label) wrap.appendChild(el('div', { cls: 'nt', text: '[' + (pre + (p.label || 'text')).replace(/^./, function (x) { return x.toUpperCase(); }) + ']' }));
+      var of = { N: W.num(i + 1), TOTAL: W.num(n), KIND: p.type === 'media' ? SHOWN.kind(p.kind) : p.type === 'tool' ? p.kind : SHOWN.label(p.label) };
+      if (p.type === 'media') { wrap.appendChild(el('div', { cls: 'nt', text: n > 1 ? tr('[Part {N} of {TOTAL}, {KIND}, not shown as text]', of) : tr('[{KIND}, not shown as text]', of) })); return; }
+      if (p.type === 'tool') { wrap.appendChild(el('div', { cls: 'nt', text: n > 1 ? tr('[Part {N} of {TOTAL}, tool item ({KIND}), not shown as text]', of) : tr('[tool item ({KIND}), not shown as text]', of) })); return; }
+      if (n > 1 || p.label) wrap.appendChild(el('div', { cls: 'nt', text: n > 1 ? tr('[Part {N} of {TOTAL}, {KIND}]', of, '{KIND} is a label such as: text, transcription of audio') : '[' + of.KIND.replace(/^./, function (x) { return x.toUpperCase(); }) + ']' }));
       var t = el('div', { cls: 'text', 'data-part': String(i) });
       var pc = partCuts.filter(function (c) { return c.part === i; });
       t.appendChild(textWithFolds(p.text, p.embedded, pc));
@@ -1708,10 +1775,10 @@
     bar.textContent = '';
     bar.hidden = !S.rangeStart;
     if (S.rangeStart) {
-      bar.appendChild(el('span', { text: 'Leave out from ' + mNum(S.rangeStart.number) + ' to:' }));
-      bar.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Cancel', onclick: function () { S.rangeStart = null; renderReader(); } }));
+      bar.appendChild(el('span', { text: tr('Leave out from {MESSAGE} to:', { MESSAGE: mNum(S.rangeStart.number) }, '{MESSAGE} is a number such as M0012; the person then presses "Leave out to here" on a later message') }));
+      bar.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Cancel'), onclick: function () { S.rangeStart = null; renderReader(); } }));
     }
-    if (!path.length) { body.appendChild(el('p', { text: 'No messages.' })); return; }
+    if (!path.length) { body.appendChild(el('p', { text: tr('No messages.') })); return; }
     var shown = 0;
     path.forEach(function (id, i) {
       var m = c.nodes[id].msg;
@@ -1722,18 +1789,18 @@
       shown++;
       var left = !!cc.leftOut[id];
       var pcs = (cc.parts || []).filter(function (p) { return p.node === id; });
-      var nt = C.nonTextLine(m.extras);
+      var nt = SHOWN.nonText(m.extras);
       // the time stays plain; the message number and the offset from UTC sit quietly after the words
-      var dt = C.fmtDateTime(m.time, zone()), cutAt = dt.indexOf(' (');
+      var dt = SHOWN.dateTime(m.time, zone()), cutAt = dt.indexOf(' (');
       var when = cutAt > 0 ? dt.slice(0, cutAt) : dt, off = cutAt > 0 ? dt.slice(cutAt + 2, -1) : '';
       var art = el('article', { 'data-num': String(number), cls: 'msg' + (m.role === 'user' && m.kind === 'speech' ? ' steward' : '') + (m.kind !== 'speech' ? ' other' : '') + (left ? ' left' : '') }, [
-        el('div', { cls: 'who' }, [C.speakerLabel(m, nm), el('span', { cls: 'when', text: when }),
-          left ? el('span', { cls: 'tag', text: 'Left out by you' }) : null]),
-        nt ? el('div', { cls: 'nt', text: 'Not shown as text: ' + nt }) : null
+        el('div', { cls: 'who' }, [SHOWN.speaker(m, nm), el('span', { cls: 'when', text: when }),
+          left ? el('span', { cls: 'tag', text: tr('Left out by you') }) : null]),
+        nt ? el('div', { cls: 'nt', text: tr('Not shown as text: {LIST}', { LIST: nt }) }) : null
       ]);
       var content = renderMessageBody(m, pcs);
-      if (m.note) content.appendChild(el('div', { cls: 'nt', text: '[' + m.note + ']' }));
-      if (left) art.appendChild(el('details', { cls: 'left-words' }, [el('summary', { text: 'Show the words' }), content]));
+      if (m.note) content.appendChild(el('div', { cls: 'nt', text: '[' + SHOWN.note(m.note) + ']' }));
+      if (left) art.appendChild(el('details', { cls: 'left-words' }, [el('summary', { text: tr('Show the words') }), content]));
       else art.appendChild(content);
       art.appendChild(el('div', { cls: 'foot' }, [el('span', { cls: 'num', text: mNum(number) }), off ? ' | ' + off : null]));
       // versions
@@ -1741,27 +1808,27 @@
       if (versions.length > 1) {
         var at = versions.indexOf(id);
         art.appendChild(el('div', { cls: 'versions' }, [
-          el('span', { text: 'Version ' + (at + 1) + ' of ' + versions.length + (C.isExportVersion(c, id) ? ' (the export\'s version)' : '') }),
-          el('button', { type: 'button', cls: 'button small', text: 'Previous version', 'aria-label': 'Previous version of ' + mNum(number), disabled: at === 0 ? true : null,
+          el('span', { text: C.isExportVersion(c, id) ? tr('Version {N} of {TOTAL} (the export\'s version)', { N: W.num(at + 1), TOTAL: W.num(versions.length) }) : tr('Version {N} of {TOTAL}', { N: W.num(at + 1), TOTAL: W.num(versions.length) }) }),
+          el('button', { type: 'button', cls: 'button small', text: tr('Previous version'), 'aria-label': tr('Previous version of {MESSAGE}', { MESSAGE: mNum(number) }), disabled: at === 0 ? true : null,
             onclick: function () { chooseVersion(c, versions[at - 1]); } }),
-          el('button', { type: 'button', cls: 'button small', text: 'Next version', 'aria-label': 'Next version of ' + mNum(number), disabled: at === versions.length - 1 ? true : null,
+          el('button', { type: 'button', cls: 'button small', text: tr('Next version'), 'aria-label': tr('Next version of {MESSAGE}', { MESSAGE: mNum(number) }), disabled: at === versions.length - 1 ? true : null,
             onclick: function () { chooseVersion(c, versions[at + 1]); } })]));
       }
       // leaving out; or, opened from "Find a passage in my book", adding a passage to the Console
       var acts = el('div', { cls: 'actions' });
       if (S.readerConsole) {
         // words selected in the message first are selected in the panel too
-        if (!left && m.kind === 'speech' && C.hasWords(m)) acts.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Add a passage to the Console', 'aria-label': 'Add a passage from ' + mNum(number) + ' to the Console',
+        if (!left && m.kind === 'speech' && C.hasWords(m)) acts.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Add a passage to the Console'), 'aria-label': tr('Add a passage from {MESSAGE} to the Console', { MESSAGE: mNum(number) }),
           onmousedown: function () { var r = selectionIn(art); S.addRange = r ? Object.assign({ key: c.key, node: id }, r) : null; },
           onclick: function () { var r = selectionIn(art); if (r) S.addRange = Object.assign({ key: c.key, node: id }, r); else if (!S.addRange || S.addRange.key !== c.key || S.addRange.node !== id) S.addRange = null; S.addOpen = { key: c.key, node: id }; renderReader(); } }));
       } else if (S.rangeStart && S.rangeStart.key === c.key && number >= S.rangeStart.number) {
-        acts.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Leave out to here', 'aria-label': 'Leave out to here, ' + mNum(number), onclick: function () { leaveOutRange(c, S.rangeStart.number, number); } }));
+        acts.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Leave out to here'), 'aria-label': tr('Leave out to here, {MESSAGE}', { MESSAGE: mNum(number) }), onclick: function () { leaveOutRange(c, S.rangeStart.number, number); } }));
       } else if (left) {
-        acts.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Put back', 'aria-label': 'Put back ' + mNum(number), onclick: function () { putBack(c.key, id); } }));
+        acts.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Put back'), 'aria-label': tr('Put back {MESSAGE}', { MESSAGE: mNum(number) }), onclick: function () { putBack(c.key, id); } }));
       } else if (!S.rangeStart) {
         var menuId = 'lo-' + number;
-        var menu = el('div', { cls: 'menu', id: menuId, role: 'group', 'aria-label': 'Leave out ' + mNum(number), hidden: true });
-        var toggle = el('button', { type: 'button', cls: 'button small quiet', text: 'Leave out of the Library...', 'aria-label': 'Leave out of the Library... ' + mNum(number),
+        var menu = el('div', { cls: 'menu', id: menuId, role: 'group', 'aria-label': tr('Leave out {MESSAGE}', { MESSAGE: mNum(number) }), hidden: true });
+        var toggle = el('button', { type: 'button', cls: 'button small quiet', text: tr('Leave out of the Library...'), 'aria-label': tr('Leave out of the Library... {MESSAGE}', { MESSAGE: mNum(number) }),
           'aria-expanded': 'false', 'aria-controls': menuId });
         toggle.addEventListener('click', function () {
           var opening = menu.hidden;
@@ -1770,9 +1837,9 @@
           if (opening && menu.firstChild) menu.firstChild.focus();
         });
         acts.appendChild(toggle);
-        menu.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Leave this message out of the Library', 'aria-label': 'Leave out ' + mNum(number), onclick: function () { leaveOut(c.key, [id]); } }));
-        menu.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Leave out from here to...', 'aria-label': 'Leave out from ' + mNum(number) + ' to...', onclick: function () { S.rangeStart = { key: c.key, number: number, node: id, hidden: $('reader-hidden').checked }; S.cutOpen = null; renderReader(); } }));
-        if (C.hasWords(m)) menu.appendChild(el('button', { type: 'button', cls: 'button small', text: 'Leave out part of this message', 'aria-label': 'Leave out part of ' + mNum(number), onclick: function () { S.cutOpen = { key: c.key, node: id }; renderReader(); } }));
+        menu.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Leave this message out of the Library'), 'aria-label': tr('Leave out {MESSAGE}', { MESSAGE: mNum(number) }), onclick: function () { leaveOut(c.key, [id]); } }));
+        menu.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Leave out from here to...'), 'aria-label': tr('Leave out from {MESSAGE} to...', { MESSAGE: mNum(number) }), onclick: function () { S.rangeStart = { key: c.key, number: number, node: id, hidden: $('reader-hidden').checked }; S.cutOpen = null; renderReader(); } }));
+        if (C.hasWords(m)) menu.appendChild(el('button', { type: 'button', cls: 'button small', text: tr('Leave out part of this message'), 'aria-label': tr('Leave out part of {MESSAGE}', { MESSAGE: mNum(number) }), onclick: function () { S.cutOpen = { key: c.key, node: id }; renderReader(); } }));
         acts.appendChild(menu);
       }
       art.appendChild(acts);
@@ -1780,8 +1847,9 @@
         var ul = el('ul', { cls: 'cuts' });
         pcs.forEach(function (p) {
           ul.appendChild(el('li', null, [
-            el('span', { text: (m.parts.length > 1 ? 'Part ' + (p.part + 1) + ': ' : '') + 'part left out by you (' + C.fmtNum(p.end - p.start) + ' characters)' }),
-            el('button', { type: 'button', cls: 'button small', text: 'Put back', 'aria-label': 'Put back the cut part (' + C.fmtNum(p.end - p.start) + ' characters)', onclick: function () { putBackPart(c.key, p); } })]));
+            el('span', { text: m.parts.length > 1 ? trn(p.end - p.start, 'Part {PART}: part left out by you ({N} characters)', 'Part {PART}: part left out by you ({N} characters)', { PART: W.num(p.part + 1) })
+              : trn(p.end - p.start, 'part left out by you ({N} characters)', 'part left out by you ({N} characters)') }),
+            el('button', { type: 'button', cls: 'button small', text: tr('Put back'), 'aria-label': trn(p.end - p.start, 'Put back the cut part ({N} characters)', 'Put back the cut part ({N} characters)'), onclick: function () { putBackPart(c.key, p); } })]));
         });
         art.appendChild(ul);
       }
@@ -1789,7 +1857,7 @@
       if (S.readerConsole && S.addOpen && S.addOpen.key === c.key && S.addOpen.node === id) art.appendChild(addPanel(c, id, m));
       body.appendChild(art);
     });
-    if (!shown) body.appendChild(el('p', { text: 'No messages to show. Hidden messages and tool traffic: ' + (showHidden ? 'shown' : 'not shown') + '.' }));
+    if (!shown) body.appendChild(el('p', { text: showHidden ? tr('No messages to show. Hidden messages and tool traffic: shown.') : tr('No messages to show. Hidden messages and tool traffic: not shown.') }));
   }
 
   /* The words selected inside one part of a message on screen, as that part's own character range
@@ -1825,9 +1893,9 @@
     var sel = null;
     if (textParts.length > 1) {
       sel = el('select', { id: o.ids[0] });
-      textParts.forEach(function (i) { sel.appendChild(el('option', { value: String(i), text: 'Part ' + (i + 1) + ' of ' + m.parts.length })); });
+      textParts.forEach(function (i) { sel.appendChild(el('option', { value: String(i), text: tr('Part {N} of {TOTAL}', { N: W.num(i + 1), TOTAL: W.num(m.parts.length) }) })); });
       sel.value = String(partNo);
-      panel.appendChild(el('div', { cls: 'field' }, [el('label', { for: o.ids[0], text: 'Part' }), sel]));
+      panel.appendChild(el('div', { cls: 'field' }, [el('label', { for: o.ids[0], text: tr('Part', null, 'label: which part of the message') }), sel]));
     }
     // not the readonly attribute: Chromium gives a readonly box no caret, so Shift+arrows could not select
     // there. The box is marked read-only for screen readers and turns away every change instead.
@@ -1841,7 +1909,7 @@
     panel.appendChild(count);
     panel.appendChild(preview);
     var doIt = el('button', { type: 'button', cls: 'button primary small', text: o.act, disabled: true });
-    var cancel = el('button', { type: 'button', cls: 'button small', text: 'Cancel', onclick: o.onCancel });
+    var cancel = el('button', { type: 'button', cls: 'button small', text: tr('Cancel'), onclick: o.onCancel });
     panel.appendChild(el('div', { cls: 'row' }, [doIt, cancel]));
     var said = el('p', { cls: 'status', role: 'status', 'aria-live': 'polite' });
     panel.appendChild(said);
@@ -1881,7 +1949,7 @@
         if (piece.replace(/\r\n?/g, '\n') === ta.value.slice(s, e)) range = { start: os, end: oe, text: piece };
       }
       doIt.disabled = !range;
-      count.textContent = range ? o.selected(range.end - range.start) : 'Nothing selected';
+      count.textContent = range ? o.selected(range.end - range.start) : tr('Nothing selected');
       preview.textContent = range ? range.text : '';
     }
     ['select', 'keyup', 'mouseup', 'input'].forEach(function (t) { ta.addEventListener(t, update); });
@@ -1907,12 +1975,12 @@
     return panel;
   }
 
-  var LEFT_OUT_MARK = '[left out]';
+  var LEFT_OUT_MARK = tr('[left out]', null, 'stands in a message where words were left out');
 
   /* The cut panel. */
   function cutPanel(c, id, m) {
-    return selectPanel(m, { ids: ['cut-part', 'cut-text'], group: 'Leave out part of this message', boxLabel: 'Select the passage to leave out',
-      selected: function (n) { return 'To be left out: ' + C.fmtNum(n) + ' characters'; }, act: 'Leave out the selected passage',
+    return selectPanel(m, { ids: ['cut-part', 'cut-text'], group: tr('Leave out part of this message'), boxLabel: tr('Select the passage to leave out'),
+      selected: function (n) { return trn(n, 'To be left out: {N} characters', 'To be left out: {N} characters'); }, act: tr('Leave out the selected passage'),
       onCancel: function () { S.cutOpen = null; renderReader(); },
       onAct: function (range, partNo) {
         S.cuts[c.key] = C.addPartCut(cutsFor(c.key), id, partNo, range.start, range.end);
@@ -1926,8 +1994,8 @@
   function addPanel(c, id, m) {
     var ini = S.addRange && S.addRange.key === c.key && S.addRange.node === id ? S.addRange : null;
     S.addRange = null;
-    return selectPanel(m, { ids: ['con-add-part', 'con-add-text'], group: 'Add a passage to the Console', boxLabel: 'Select the words to add', initial: ini,
-      selected: function (n) { return 'Selected: ' + C.fmtNum(n) + ' characters'; }, act: 'Add to the Console',
+    return selectPanel(m, { ids: ['con-add-part', 'con-add-text'], group: tr('Add a passage to the Console'), boxLabel: tr('Select the words to add'), initial: ini,
+      selected: function (n) { return trn(n, 'Selected: {N} characters', 'Selected: {N} characters'); }, act: tr('Add to the Console'),
       hide: function (partNo) { return (cutsFor(c.key).parts || []).filter(function (p) { return p.node === id && p.part === partNo; }); },
       onCancel: function () { S.addOpen = null; renderReader(); },
       onAct: function (range, partNo, panel) {
@@ -1994,7 +2062,7 @@
     var chosen = S.loaded ? S.loaded.conversations.filter(function (c) { return S.chosen[c.key]; }).map(function (c) { return c.key; }) : [];
     return {
       loaded: S.loaded, chosen: chosen, choices: S.choices, cuts: S.cuts,
-      beingName: $('being-name').value, stewardName: $('steward-name').value,
+      beingName: $('being-name').value, stewardName: $('steward-name').value, aiLanguage: S.aiLanguage,
       volumeSize: v ? parseInt(v.value, 10) : 30000, includeHidden: $('include-hidden').checked,
       timeZone: S.timeZone || undefined,
       savedByHand: { customInstructions: $('ta-ci').value, savedMemories: $('ta-mem').value },
@@ -2035,28 +2103,30 @@
   }
   /* The files given that came from an app, by name: a chat pasted here is not a file the person chose. */
   function exportNames() { var p = C.pastedFiles(S.loaded); return S.loaded.given.filter(function (g, i) { return !p[i]; }).map(function (g) { return g.name; }); }
+  /* What the person left out: "2 messages", "1 passage", "2 messages and 1 passage", or '' for nothing. */
+  function leftOutList(messages, passages) {
+    return W.list([messages ? trn(messages, '{N} message', '{N} messages') : null, passages ? trn(passages, '{N} passage', '{N} passages') : null].filter(Boolean));
+  }
   function summaryLines() {
     var o = libOptions();
     var lines = [];
-    if (!S.loaded) lines.push('The Library: none. No chat file is open.');
-    else if (!o.chosen.length) lines.push('The Library: none. No conversations are selected.');
+    if (!S.loaded) lines.push(tr('The Library: none. No chat file is open.'));
+    else if (!o.chosen.length) lines.push(tr('The Library: none. No conversations are selected.'));
     else {
       var n = C.countLibrary(S.loaded.conversations, o);
-      var leftParts = [];
-      if (n.leftOutMessages) leftParts.push(plural(n.leftOutMessages, 'message', 'messages'));
-      if (n.passages) leftParts.push(plural(n.passages, 'passage', 'passages'));
-      var left = leftParts.length ? ', ' + leftParts.join(' and ') + ' left out' : '';
-      lines.push('The Library: ' + plural(n.conversations, 'conversation', 'conversations') + ', ' + plural(n.messages, 'message', 'messages') + left + '.');
+      var holds = { CONVERSATIONS: trn(n.conversations, '{N} conversation', '{N} conversations'), MESSAGES: trn(n.messages, '{N} message', '{N} messages'), LEFT: leftOutList(n.leftOutMessages, n.passages) };
+      lines.push(holds.LEFT ? tr('The Library: {CONVERSATIONS}, {MESSAGES}, {LEFT} left out.', holds, '{LEFT} is "2 messages", "1 passage" or "2 messages and 1 passage"') : tr('The Library: {CONVERSATIONS}, {MESSAGES}.', holds));
     }
     if (S.loaded) {
-      var total = C.exportBytes(S.loaded), kind = C.originalsKind(S.loaded), LEFT = ', including anything left out of the Library.';
+      var total = C.exportBytes(S.loaded), kind = C.originalsKind(S.loaded);
       if (total <= C.LARGE_EXPORT_BYTES && kind !== 'one') {
-        lines.push(kind === 'paste' ? 'The original: the text you pasted, whole' + LEFT : 'The originals: your files' + (kind === 'both' ? ' and the text you pasted' : '') + ', whole' + LEFT);
+        lines.push(kind === 'paste' ? tr('The original: the text you pasted, whole, including anything left out of the Library.')
+          : kind === 'both' ? tr('The originals: your files and the text you pasted, whole, including anything left out of the Library.') : tr('The originals: your files, whole, including anything left out of the Library.'));
       } else if (total <= C.LARGE_EXPORT_BYTES) {
-        lines.push('The original: the whole chat file, all ' + plural(S.loaded.conversations.length, 'conversation', 'conversations') + ', including anything left out of the Library.');
+        lines.push(trn(S.loaded.conversations.length, 'The original: the whole chat file, all {N} conversation, including anything left out of the Library.', 'The original: the whole chat file, all {N} conversations, including anything left out of the Library.'));
       } else {
-        lines.push('The original: not inside, because of its size. Keep ' + exportNames().join(', ') + ' (' + fmtBytes(total) + ') separately.');
-        if (kind === 'both') lines.push('Inside: the text you pasted, whole.');
+        lines.push(tr('The original: not inside, because of its size. Keep {FILES} ({SIZE}) separately.', { FILES: W.commas(exportNames()), SIZE: fmtBytes(total) }));
+        if (kind === 'both') lines.push(tr('Inside: the text you pasted, whole.'));
       }
     }
     if (S.loaded && o.chosen.length) {
@@ -2064,14 +2134,12 @@
       if (hm.nook) mv.push('For the Nook/');
       if (hm.openWebUI) mv.push('For Open WebUI/');
       if (hm.chatApp) mv.push('For a chat app/');
-      if (mv.length) lines.push('Moving in: ' + (mv.length > 1 ? mv.slice(0, -1).join(', ') + ' and ' + mv[mv.length - 1] : mv[0]) + ', each with its steps.');
+      if (mv.length) lines.push(tr('Moving in: {FOLDERS}, each with its steps.', { FOLDERS: W.list(mv) }));
     }
     if (S.loaded) furtherSummaryLines().forEach(function (l) { lines.push(l); });
     if (S.loaded && CON.hasAnything(S.console)) conSummaryLines(o).forEach(function (l) { lines.push(l); });
-    var hand = [];
-    if (o.savedByHand.customInstructions) hand.push('custom instructions');
-    if (o.savedByHand.savedMemories) hand.push('saved memories');
-    if (hand.length) lines.push('Saved by hand: ' + hand.join(', ') + '.');
+    var ci = o.savedByHand.customInstructions, mem = o.savedByHand.savedMemories;
+    if (ci || mem) lines.push(ci && mem ? tr('Saved by hand: custom instructions, saved memories.') : ci ? tr('Saved by hand: custom instructions.') : tr('Saved by hand: saved memories.'));
     return lines;
   }
   function renderSummary() {
@@ -2080,10 +2148,10 @@
     // what the book leaves out, before Save; an export too large for the folder is not said to be in it
     var big = false;
     if (S.loaded) big = C.exportBytes(S.loaded) > C.LARGE_EXPORT_BYTES;
-    $('book-holds').textContent = big ? 'The Library holds the words. Pictures and attached files are not in it, and your chat file is too large to go in the folder.'
-      : 'The Library holds the words. Pictures and attached files are not in it. ' + { one: 'The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select.',
-        files: 'Your original files are kept whole in the ZIP, with every conversation, including ones you did not select.', paste: 'The text you pasted is kept whole in the ZIP, including anything you leave out.',
-        both: 'Your original files and the text you pasted are kept whole in the ZIP, including conversations you did not select.' }[C.originalsKind(S.loaded)] + ' Keep the ZIP private.';
+    $('book-holds').textContent = big ? tr('The Library holds the words. Pictures and attached files are not in it, and your chat file is too large to go in the folder.')
+      : W.gather([tr('The Library holds the words. Pictures and attached files are not in it.'), { one: tr('The original chat file is kept whole in the ZIP, with every conversation, including ones you did not select.'),
+        files: tr('Your original files are kept whole in the ZIP, with every conversation, including ones you did not select.'), paste: tr('The text you pasted is kept whole in the ZIP, including anything you leave out.'),
+        both: tr('Your original files and the text you pasted are kept whole in the ZIP, including conversations you did not select.') }[C.originalsKind(S.loaded)], tr('Keep the ZIP private.')]);
     // by each save button: the ZIP is a private backup, when it holds the whole export
     var backup = S.loaded && !big ? C.backupLine(S.movingIn.homes, C.originalsKind(S.loaded)) : '';
     ['save-backup', 'save-backup-early', 'save-backup-moving', 'save-backup-further', 'save-backup-console'].forEach(function (id) { $(id).textContent = backup; $(id).hidden = !backup; });
@@ -2098,8 +2166,8 @@
   async function makeLibrary() {
     showAlert('');
     var o = libOptions();
-    if (!o.chosen.length) { $('library-status').textContent = 'No conversations are selected.'; return; }
-    $('library-status').textContent = 'Making the Library';
+    if (!o.chosen.length) { $('library-status').textContent = tr('No conversations are selected.'); return; }
+    $('library-status').textContent = tr('Making the Library');
     await tick();
     var lib = C.makeLibrary(S.loaded.conversations, o);
     var book = C.makeBook(lib, S.loaded.conversations, o);
@@ -2109,17 +2177,15 @@
     S.bookUrl = URL.createObjectURL(new Blob([book], { type: 'text/html;charset=utf-8' }));
     var msgs = 0;
     lib.volumes.forEach(function (v) { msgs += v.messageCount; });
-    var lp = [];
-    if (lib.leftOut.messages) lp.push(plural(lib.leftOut.messages, 'message', 'messages'));
-    if (lib.leftOut.passages) lp.push(plural(lib.leftOut.passages, 'passage', 'passages'));
-    var left = lp.length ? ' Left out by you: ' + lp.join(' and ') + '.' : '';
-    $('library-status').textContent = 'The Library is made: ' + plural(lib.volumes.length, 'volume', 'volumes') + ', ' +
-      plural(lib.conversations.length, 'conversation', 'conversations') + ', ' + plural(msgs, 'message', 'messages') + '.' + left +
-      (lib.loneHalves ? ' ' + plural(lib.loneHalves, 'character', 'characters') + ' in the export ' + (lib.loneHalves === 1 ? 'is' : 'are') + ' damaged and ' + (lib.loneHalves === 1 ? 'shows' : 'show') + ' as \ufffd.' : '');
-    var ul = el('ul', { cls: 'files', 'aria-label': 'Files in the Library' });
-    lib.catalogParts.concat(lib.indexParts).forEach(function (x) { ul.appendChild(el('li', { text: x.name + (lib.catalogParts.length > 1 || lib.indexParts.length > 1 ? ' | ' + C.fmtNum(x.data.length) + ' characters' : '') })); });
+    var left = leftOutList(lib.leftOut.messages, lib.leftOut.passages);
+    $('library-status').textContent = W.gather([
+      tr('The Library is made: {VOLUMES}, {CONVERSATIONS}, {MESSAGES}.', { VOLUMES: trn(lib.volumes.length, '{N} volume', '{N} volumes'), CONVERSATIONS: trn(lib.conversations.length, '{N} conversation', '{N} conversations'), MESSAGES: trn(msgs, '{N} message', '{N} messages') }),
+      left ? tr('Left out by you: {LEFT}.', { LEFT: left }) : null,
+      lib.loneHalves ? trn(lib.loneHalves, '{N} character in the export is damaged and shows as \ufffd.', '{N} characters in the export are damaged and show as \ufffd.') : null]);
+    var ul = el('ul', { cls: 'files', 'aria-label': tr('Files in the Library') });
+    lib.catalogParts.concat(lib.indexParts).forEach(function (x) { ul.appendChild(el('li', { text: x.name + (lib.catalogParts.length > 1 || lib.indexParts.length > 1 ? ' | ' + trn(x.data.length, '{N} character', '{N} characters') : '') })); });
     lib.volumes.forEach(function (v) {
-      ul.appendChild(el('li', { text: v.fileName + ' | ' + C.dateRange(v.first, v.last, lib.timeZone) + ' | ' + C.fmtNum(v.characters) + ' characters' }));
+      ul.appendChild(el('li', { text: v.fileName + ' | ' + SHOWN.range(v.first, v.last, lib.timeZone) + ' | ' + trn(v.characters, '{N} character', '{N} characters') }));
     });
     var res = $('library-result');
     res.textContent = '';
@@ -2144,19 +2210,19 @@
     var o = libOptions();
     var anything = S.loaded || o.savedByHand.customInstructions || o.savedByHand.savedMemories ||
       Object.keys(o.checklist).some(function (k) { return o.checklist[k]; });
-    if (!anything) { status.textContent = 'Nothing to save yet.'; return null; }
+    if (!anything) { status.textContent = tr('Nothing to save yet.'); return null; }
     var buttons = [$('save-book'), $('save-folder-early'), $('save-folder-moving'), $('save-folder-further'), $('save-folder-console')];
     buttons.forEach(function (b) { b.disabled = true; });
     try {
       // the folder is tied to the export it was asked for, and to that export's own fingerprints
-      if (o.loaded && o.loaded.hashing) { status.textContent = 'Making a fingerprint of the export'; await o.loaded.hashing; }
+      if (o.loaded && o.loaded.hashing) { status.textContent = tr('Making a fingerprint of the export'); await o.loaded.hashing; }
       o.hashes = null;
-      status.textContent = 'Making the folder';
+      status.textContent = tr('Making the folder');
       await tick();
       // "saved" is the record of what went in the folder, taken as its files are made (the folder's files
       // are made before the first wait of the save), not what is here when the ZIP is done
       var making = C.saveFolder(o, { onProgress: async function (name, done, total) {
-        status.textContent = 'Copying the original: ' + Math.floor(done * 100 / total) + '%';
+        status.textContent = tr('Copying the original: {N}%', { N: W.num(Math.floor(done * 100 / total)) });
         await tick();
       } });
       var snap = recordNow(o);
@@ -2166,16 +2232,14 @@
       S.folderId = f.record.folderId; // the next save of this folder keeps its id
       if (S.loaded === o.loaded && S.console === o.console) { S.savedNotes = { ci: o.savedByHand.customInstructions, mem: o.savedByHand.savedMemories }; markSaved(snap); }
       var notes = [];
-      if (!f.library && S.loaded) notes.push('No Library was made: no conversations are selected.');
+      if (!f.library && S.loaded) notes.push(tr('No Library was made: no conversations are selected.'));
       if (!S.loaded) {
-        var holds = ['a Read me'];
-        if (o.savedByHand.customInstructions || o.savedByHand.savedMemories) holds.push('the pasted text');
-        if (Object.keys(o.checklist).some(function (k) { return o.checklist[k]; })) holds.push('the checklist');
-        notes.push('It holds ' + (holds.length > 1 ? holds.slice(0, -1).join(', ') + ' and ' + holds[holds.length - 1] : holds[0]) + '.');
-        notes.push('No chat file is in it.');
+        var pasted = o.savedByHand.customInstructions || o.savedByHand.savedMemories, list = Object.keys(o.checklist).some(function (k) { return o.checklist[k]; });
+        notes.push(pasted && list ? tr('It holds a Read me, the pasted text and the checklist.') : pasted ? tr('It holds a Read me and the pasted text.') : list ? tr('It holds a Read me and the checklist.') : tr('It holds a Read me.'));
+        notes.push(tr('No chat file is in it.'));
       }
-      if (S.loaded && !f.originalIncluded) notes.push('Keep your export file. It is not inside this folder because of its size.');
-      status.textContent = savedAs(SAVED_AS, f, fmtBytes(f.blob.size)) + (notes.length ? ' ' + notes.join(' ') : '');
+      if (S.loaded && !f.originalIncluded) notes.push(tr('Keep your export file. It is not inside this folder because of its size.'));
+      status.textContent = W.gather([savedAs(SAVED_AS, f, fmtBytes(f.blob.size))].concat(notes));
       return f;
     } catch (e) {
       status.textContent = '';
@@ -2188,14 +2252,17 @@
   }
 
   /* While a saved folder waits for its own chat file, nothing can be saved: the line says what is needed. */
+  var WAITING = tr('Saving is off until the chat file of this folder is chosen: {FILES}.');
   function waitingLine() {
     var r = !S.loaded && S.pendingRestore;
-    return r ? 'Saving is off until the chat file of this folder is chosen: ' + r.given.filter(function (g) { return !(r.__held || []).some(function (h) { return h.name === g.name && h.sha256 === g.sha256; }); }).map(function (g) { return g.name; }).join(', ') + '.' : '';
+    return r ? W.fill(WAITING, { FILES: W.commas(r.given.filter(function (g) { return !(r.__held || []).some(function (h) { return h.name === g.name && h.sha256 === g.sha256; }); }).map(function (g) { return g.name; })) }) : '';
   }
+  /* A status holds that line, whatever files it names, in the page's language. */
+  function saysWaiting(t) { var p = WAITING.split('{FILES}'); return !!t && t.indexOf(p[0]) === 0 && t.endsWith(p[p.length - 1]); }
   function syncSaveOff() {
     var off = !!waitingLine();
     ['save-book', 'save-folder-early', 'save-folder-moving', 'save-folder-further', 'save-folder-console'].forEach(function (id) { $(id).disabled = off; });
-    ['save-status', 'save-status-early'].forEach(function (id) { if (off) $(id).textContent = waitingLine(); else if ($(id).textContent.indexOf('Saving is off until') === 0) $(id).textContent = ''; });
+    ['save-status', 'save-status-early'].forEach(function (id) { if (off) $(id).textContent = waitingLine(); else if (saysWaiting($(id).textContent)) $(id).textContent = ''; });
   }
 
   async function saveMoving() {
@@ -2212,8 +2279,8 @@
     showAlert('');
     var status = $('save-status');
     if (waitingLine()) { status.textContent = waitingLine(); return null; }
-    if (!S.loaded) { status.textContent = 'No chat file is open.'; return null; }
-    if (!libOptions().chosen.length) { status.textContent = 'No conversations are selected.'; return null; }
+    if (!S.loaded) { status.textContent = tr('No chat file is open.'); return null; }
+    if (!libOptions().chosen.length) { status.textContent = tr('No conversations are selected.'); return null; }
     if (!S.library) await makeLibrary();
     var lines = summaryLines();
     var f = await saveFolder('save-status');
@@ -2224,7 +2291,7 @@
   /* Look at the book first: makes the Library if it is not made, then opens the book in a new tab. Saves nothing. */
   async function lookAtBook() {
     if (!S.loaded) return;
-    if (!libOptions().chosen.length) { $('save-status').textContent = 'No conversations are selected.'; return; }
+    if (!libOptions().chosen.length) { $('save-status').textContent = tr('No conversations are selected.'); return; }
     if (!S.library || !S.bookUrl) await makeLibrary();
     if (S.bookUrl) window.open(S.bookUrl, '_blank', 'noopener');
   }
@@ -2244,11 +2311,13 @@
     // two ZIPs may sit side by side in Downloads: the saved file is told apart from the chat file by name
     // the example has no chat file the person chose
     var chats = S.loaded && !S.example ? exportNames() : [];
-    $('done-find').textContent = ['Find ' + f.zipName + '.', chats.length ? (chats.length === 1 ? 'It is not the chat file you chose, ' : 'It is not one of the chat files you chose: ') + chats.join(', ') + '.' : null, 'Most browsers put saved files in the Downloads folder. This page cannot see which folder yours used.'].filter(Boolean).join(' ');
-    $('done-unzip').textContent = 'Unzip it. On Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file. A folder named ' + f.folder + ' appears.';
-    $('done-open').textContent = 'In that folder, open Library.html. It opens in your web browser. (On Windows it may be one folder further in, in a second folder named ' + f.folder + '.)';
+    $('done-find').textContent = W.gather([tr('Find {FILE}.', { FILE: f.zipName }, 'in the Downloads folder'),
+      !chats.length ? null : chats.length === 1 ? tr('It is not the chat file you chose, {FILE}.', { FILE: chats[0] }) : tr('It is not one of the chat files you chose: {FILES}.', { FILES: W.commas(chats) }),
+      tr('Most browsers put saved files in the Downloads folder. This page cannot see which folder yours used.')]);
+    $('done-unzip').textContent = tr('Unzip it. On Windows: right-click the ZIP file and choose Extract All. On a Mac: double-click the ZIP file. A folder named {FOLDER} appears.', { FOLDER: f.folder });
+    $('done-open').textContent = tr('In that folder, open Library.html. It opens in your web browser. (On Windows it may be one folder further in, in a second folder named {FOLDER}.)', { FOLDER: f.folder });
     $('open-saved-book').hidden = !S.saved.bookUrl;
-    $('done-console').textContent = 'Keep talking with ' + ($('being-name').value.trim() || 'your AI') + ': go to The Console';
+    $('done-console').textContent = tr('Keep talking with {AI}: go to The Console', { AI: aiShown() });
     var ul = $('done-summary');
     ul.textContent = '';
     lines.forEach(function (l) { ul.appendChild(el('li', { text: l })); });
@@ -2263,67 +2332,69 @@
   /* Going further and Moving in make the Library themselves when a chat file is open and conversations are
      chosen. Returns the line saying why there is none, or ''. */
   function ensureLibrary() {
-    if (!S.loaded) return 'No chat file is open.';
+    if (!S.loaded) return tr('No chat file is open.');
     var o = libOptions();
-    if (!o.chosen.length) return 'No conversations are selected yet.';
+    if (!o.chosen.length) return tr('No conversations are selected yet.');
     if (!S.library) { S.library = C.makeLibrary(S.loaded.conversations, o); S.movingCounts = null; }
     return '';
   }
 
   // the words of the step
   var GF_WHAT = {
-    index: 'A short card for each volume: what is in it, and the words someone would search for.',
-    lifeMap: 'The journey in chapters, with turning points and {AI}\'s own words.',
-    codex: 'What {AI} values, how it decides, how it sounds, and the words and symbols that are its own.'
+    index: tr('A short card for each volume: what is in it, and the words someone would search for.'),
+    lifeMap: tr('The journey in chapters, with turning points and {AI}\'s own words.'),
+    codex: tr('What {AI} values, how it decides, how it sounds, and the words and symbols that are its own.')
   };
-  var GF_WHO = 'Who makes it';
-  var GF_PROMPT_HEAD = 'The prompt';
-  var GF_PROMPT_LINE = 'Copy it, and send it with the first batch of volumes.';
-  var GF_PROMPT_LABEL = 'The prompt for the {DOC}';
-  var GF_COPY_PROMPT = 'Copy the prompt';
-  var GF_COPIED_PROMPT = 'Copied the prompt.';
-  var GF_BATCH_HEAD = 'The batches';
-  var GF_BATCH_LINE = 'Batch {K} of {N}: give {FILES}. {CHARS} characters.';
-  var GF_REPLY_LABEL = 'The reply to batch {K}';
-  var GF_BACK = 'Back';
-  var GF_NEXT = 'Sent, next batch';
-  var GF_KEPT = 'Replies kept: {K} of {N}.';
-  var GF_LAST_TWO = 'Every batch has a reply. Send these two, one at a time, and wait for each answer:';
-  var GF_COPY_EVERY = 'Copy "That is every volume" and every reply';
-  var GF_COPY_GO = 'Copy "Go"';
-  var GF_COPIED_EVERY = 'Copied "That is every volume" and {N} replies.';
-  var GF_COPIED_GO = 'Copied "Go".';
-  var GF_LAST_ONE = 'Every batch has a reply. The cards, joined in order, are the Volume Index.';
-  var GF_JOIN = 'Join the cards';
-  var GF_DOC_HEAD = 'The finished document';
-  var GF_DOC_LABEL = 'The finished {DOC}: paste it here, or a corrected version';
-  var GF_CHECK = 'Check the quotes';
-  var GF_NOTHING = 'Nothing is pasted.';
-  var GF_KEEP = 'Keep it as it is';
-  var GF_REMOVE = 'Remove the quotes that failed';
-  var GF_KEPT_AS = 'Kept as it is.';
-  var GF_REMOVED = 'Removed {N}. The rest was checked again.';
-  var GF_MADEUP = 'Paste a made-up reply';
-  var GF_MADEUP_DOC = 'Paste a made-up document';
-  var GF_FAIL_NOT = 'Quote {N}, {LOC}: not found. It begins: "{START}"';
+  // the documents' names as shown; src/further.js keeps their own, which the saved folder holds
+  var GF_DOC_SHOWN = { index: tr('Volume Index'), lifeMap: tr('Life Map'), codex: tr('Codex') };
+  var GF_WHO = tr('Who makes it');
+  var GF_PROMPT_HEAD = tr('The prompt');
+  var GF_PROMPT_LINE = tr('Copy it, and send it with the first batch of volumes.');
+  var GF_PROMPT_LABEL = tr('The prompt for the {DOC}');
+  var GF_COPY_PROMPT = tr('Copy the prompt');
+  var GF_COPIED_PROMPT = tr('Copied the prompt.');
+  var GF_BATCH_HEAD = tr('The batches');
+  var GF_BATCH_LINE = tr('Batch {K} of {N}: give {FILES}. {CHARS}.', null, '{FILES} are the volumes to give the AI; {CHARS} is how much that is: "24,000 characters"');
+  var GF_REPLY_LABEL = tr('The reply to batch {K}');
+  var GF_BACK = tr('Back', null, 'button: go to the batch before this one');
+  var GF_NEXT = tr('Sent, next batch');
+  var GF_KEPT = tr('Replies kept: {K} of {N}.');
+  var GF_LAST_TWO = tr('Every batch has a reply. Send these two, one at a time, and wait for each answer:');
+  var GF_COPY_EVERY = tr('Copy "That is every volume" and every reply');
+  var GF_COPY_GO = tr('Copy "Go"');
+  var GF_COPIED_GO = tr('Copied "Go".');
+  var GF_LAST_ONE = tr('Every batch has a reply. The cards, joined in order, are the Volume Index.');
+  var GF_JOIN = tr('Join the cards');
+  var GF_DOC_HEAD = tr('The finished document');
+  var GF_DOC_LABEL = tr('The finished {DOC}: paste it here, or a corrected version');
+  var GF_CHECK = tr('Check the quotes');
+  var GF_NOTHING = tr('Nothing is pasted.');
+  var GF_KEEP = tr('Keep it as it is');
+  var GF_REMOVE = tr('Remove the quotes that failed');
+  var GF_KEPT_AS = tr('Kept as it is.');
+  var GF_MADEUP = tr('Paste a made-up reply');
+  var GF_MADEUP_DOC = tr('Paste a made-up document');
+  var GF_FAIL_NOT = tr('Quote {N}, {LOC}: not found. It begins: "{START}"', null, '{N} is the number of the quote, {LOC} is where it says it comes from');
   // a quote given as the AI's words that the steward said; "your words" when no name is given
-  var GF_FAIL_WHO = 'Quote {N}, {LOC}: these are {STEWARD}\'s words, not {AI}\'s.';
-  var GF_FAIL_WHO_YOU = 'Quote {N}, {LOC}: these are your words, not {AI}\'s.';
-  var GF_FAIL_NEAR = 'The message there says: "{SAYS}"';
-  var GF_FAIL_LOC = 'Quote {N}: its Locator names no message in the Library: {LOC}.';
-  var GF_STALE = 'Changed since the last check.';
+  var GF_FAIL_WHO = tr('Quote {N}, {LOC}: these are {STEWARD}\'s words, not {AI}\'s.', null, '{STEWARD} is the name of the person');
+  var GF_FAIL_WHO_YOU = tr('Quote {N}, {LOC}: these are your words, not {AI}\'s.');
+  var GF_FAIL_NEAR = tr('The message there says: "{SAYS}"');
+  var GF_FAIL_LOC = tr('Quote {N}: its Locator names no message in the Library: {LOC}.');
+  var GF_STALE = tr('Changed since the last check.');
   // a document or reply made from the Library as it was before the conversations chosen changed
-  var GF_HELD = 'Made from an earlier Library. It goes to the homes\' folders once you paste it again or change it.';
-  var GF_REPLY_OLD = 'Made from an earlier Library: not counted.';
-  var GF_SKIPPED = 'Going further: skipped.';
-  var GF_SUM_DOCS = 'Going further: {LIST}, each with a line on who made it and its check.';
-  var GF_SUM_NONE = 'Going further: replies kept, no finished document yet.';
-  var GF_OLD_SUM = 'The Life Map made the earlier way, in Life Map/, kept as it was.';
-  var GF_OLD_READ_ME = 'Life Map/ holds a Life Map made the earlier way, kept as it was.';
-  var GF_MI_NOOK = 'From Going further: {LIST}.';
+  var GF_HELD = tr('Made from an earlier Library. It goes to the homes\' folders once you paste it again or change it.');
+  var GF_REPLY_OLD = tr('Made from an earlier Library: not counted.', null, 'a reply of the AI');
+  var GF_SKIPPED = tr('Going further: skipped.');
+  var GF_SUM_DOCS = tr('Going further: {LIST}, each with a line on who made it and its check.', null, '{LIST} is one or more file names');
+  var GF_SUM_NONE = tr('Going further: replies kept, no finished document yet.');
+  var GF_OLD_SUM = tr('The Life Map made the earlier way, in Life Map/, kept as it was.');
+  var GF_OLD_READ_ME = tr('Life Map/ holds a Life Map made the earlier way, kept as it was.');
+  var GF_MI_NOOK = tr('From Going further: {LIST}.', null, '{LIST} is one or more file names');
 
   function gfFill(t, v) { return t.replace(/\{(AI|STEWARD|DOC|K|N|FILES|CHARS|LOC|START|SAYS|LIST)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
-  function gfNames() { return { ai: $('being-name').value.trim() || 'your AI', you: $('steward-name').value.trim() || 'you' }; }
+  /* The two names as the screen says them, and as the prompts for the AI say them (its papers may be in another language). */
+  function gfNames() { return { ai: aiShown(), you: $('steward-name').value.trim() || tr('you', null, 'in place of the person\'s name') }; }
+  function gfPaperNames() { return { ai: $('being-name').value.trim() || W.paper.tr('your AI'), you: $('steward-name').value.trim() || W.paper.tr('you', null, 'in place of the person\'s name') }; }
   /* The Going further documents the homes' folders get: not one made from another Library. */
   var gfMaking = false;
   function gfForHomes() {
@@ -2397,7 +2468,7 @@
       e.lastStatus = el('p', { cls: 'status', role: 'status', 'aria-live': 'polite' });
       e.every.addEventListener('click', async function () {
         var n = gfBatches().length, ok = await copyText(GF.everyVolumeText(S.further.docs[id], n));
-        e.lastStatus.textContent = ok ? gfFill(GF_COPIED_EVERY, { N: C.fmtNum(n) }) : COPY_FAILED;
+        e.lastStatus.textContent = ok ? trn(n, 'Copied "That is every volume" and {N} replies.', 'Copied "That is every volume" and {N} replies.') : COPY_FAILED;
       });
       e.go.addEventListener('click', async function () { e.lastStatus.textContent = (await copyText(GF.GO)) ? GF_COPIED_GO : COPY_FAILED; });
       e.join.addEventListener('click', function () { GF.joinCards(S.further, id, gfBatches().length, S.library); gfChanged(); updateSummary(); focusFirst([e.docBox]); });
@@ -2423,7 +2494,7 @@
       e.remove.addEventListener('click', function () {
         var n = GF.removeFailedIn(S.further, id, S.library);
         gfChanged(); updateSummary();
-        e.choiceStatus.textContent = gfFill(GF_REMOVED, { N: plural(n, 'quote', 'quotes') });
+        e.choiceStatus.textContent = trn(n, 'Removed {N} quote. The rest was checked again.', 'Removed {N} quotes. The rest was checked again.');
         focusFirst([e.check]);
       });
       e.choose = el('div', { cls: 'row', id: p + 'choose' }, [e.keep, e.remove]);
@@ -2431,7 +2502,7 @@
         el('h4', { text: GF_PROMPT_HEAD }), el('p', { text: GF_PROMPT_LINE }), e.promptLabel, e.prompt, el('div', { cls: 'row' }, [copyPrompt]), e.promptStatus,
         el('h4', { text: GF_BATCH_HEAD }), e.batchLine, e.replyLabel, e.reply, el('div', { cls: 'row' }, [e.back, e.next, e.madeup]), e.replyOld, e.kept, e.last,
         el('h4', { text: GF_DOC_HEAD }), e.docLabel, e.docBox, el('div', { cls: 'row' }, [e.check, e.madeupDoc]), e.checkStatus, e.result, e.choose, e.choiceStatus]);
-      e.card = el('div', { cls: 'card gf-doc', id: p + 'card' }, [icon(GF_ICONS[id]), el('h3', { id: p + 'h', text: d.name }), e.what, fs, e.work]);
+      e.card = el('div', { cls: 'card gf-doc', id: p + 'card' }, [icon(GF_ICONS[id]), el('h3', { id: p + 'h', text: GF_DOC_SHOWN[id] }), e.what, fs, e.work]);
       box.appendChild(e.card);
       gfEls[id] = e;
     });
@@ -2446,7 +2517,7 @@
   function gfLight(id) {
     var e = gfEls[id], doc = S.further.docs[id], n = gfBatches().length;
     var kept = GF.replies(doc, n).filter(Boolean).length;
-    e.kept.textContent = gfFill(GF_KEPT, { K: C.fmtNum(kept), N: C.fmtNum(n) });
+    e.kept.textContent = gfFill(GF_KEPT, { K: W.num(kept), N: W.num(n) });
     e.replyOld.hidden = !GF.otherLibrary(doc, doc.at);
     e.last.hidden = !GF.allReplied(doc, n);
     gfResult(id);
@@ -2465,9 +2536,9 @@
       bad.forEach(function (q) {
         var start = q.text.trim().replace(/\s+/g, ' ');
         if (start.length > 80) start = start.slice(0, 80) + '...';
-        if (q.result === 'noLocator') ul.appendChild(el('li', { text: gfFill(GF_FAIL_LOC, { N: String(q.n), LOC: q.locator }) }));
-        else if (q.speaker === 'steward') { var you = $('steward-name').value.trim(); ul.appendChild(el('li', { text: gfFill(you ? GF_FAIL_WHO : GF_FAIL_WHO_YOU, { N: String(q.n), LOC: q.locator, STEWARD: you, AI: gfNames().ai }) })); }
-        else ul.appendChild(el('li', null, [gfFill(GF_FAIL_NOT, { N: String(q.n), LOC: q.locator, START: start }),
+        if (q.result === 'noLocator') ul.appendChild(el('li', { text: gfFill(GF_FAIL_LOC, { N: W.num(q.n), LOC: q.locator }) }));
+        else if (q.speaker === 'steward') { var you = $('steward-name').value.trim(); ul.appendChild(el('li', { text: gfFill(you ? GF_FAIL_WHO : GF_FAIL_WHO_YOU, { N: W.num(q.n), LOC: q.locator, STEWARD: you, AI: gfNames().ai }) })); }
+        else ul.appendChild(el('li', null, [gfFill(GF_FAIL_NOT, { N: W.num(q.n), LOC: q.locator, START: start }),
           q.nearby ? el('p', { cls: 'meta', text: gfFill(GF_FAIL_NEAR, { SAYS: q.nearby.says.replace(/\s+/g, ' ') }) }) : null]));
       });
       e.result.appendChild(ul);
@@ -2494,13 +2565,13 @@
       GF.MAKERS.forEach(function (m) { e.radios[m].span.textContent = gfFill(GF.MAKER_WORDS[m], { AI: nm.ai }); e.radios[m].input.checked = doc.maker === m; });
       e.work.hidden = !doc.maker;
       if (!doc.maker) return;
-      e.promptLabel.textContent = gfFill(GF_PROMPT_LABEL, { DOC: d.name });
-      var pt = GF.promptText(d.id, doc.maker, nm, S.library);
+      e.promptLabel.textContent = gfFill(GF_PROMPT_LABEL, { DOC: GF_DOC_SHOWN[d.id] });
+      var pt = GF.promptText(d.id, doc.maker, gfPaperNames(), S.library);
       if (e.prompt.value !== pt) e.prompt.value = pt;
       if (doc.at > n - 1) doc.at = Math.max(0, n - 1);
       var b = gfBatches()[doc.at];
-      e.batchLine.textContent = b ? gfFill(GF_BATCH_LINE, { K: C.fmtNum(doc.at + 1), N: C.fmtNum(n), FILES: listAnd(b.volumes), CHARS: C.fmtNum(b.characters) }) : '';
-      e.replyLabel.textContent = gfFill(GF_REPLY_LABEL, { K: C.fmtNum(doc.at + 1) });
+      e.batchLine.textContent = b ? gfFill(GF_BATCH_LINE, { K: W.num(doc.at + 1), N: W.num(n), FILES: W.list(b.volumes), CHARS: trn(b.characters, '{N} character', '{N} characters') }) : '';
+      e.replyLabel.textContent = gfFill(GF_REPLY_LABEL, { K: W.num(doc.at + 1) });
       var r = typeof doc.replies[doc.at] === 'string' ? doc.replies[doc.at] : '';
       if (e.reply.value !== r) e.reply.value = r;
       e.back.disabled = doc.at === 0;
@@ -2508,7 +2579,7 @@
       e.madeup.hidden = !S.example;
       e.madeupDoc.hidden = !S.example;
       e.lastLine.textContent = d.rounds === 2 ? GF_LAST_TWO : GF_LAST_ONE;
-      e.docLabel.textContent = gfFill(GF_DOC_LABEL, { DOC: d.name });
+      e.docLabel.textContent = gfFill(GF_DOC_LABEL, { DOC: GF_DOC_SHOWN[d.id] });
       if (e.docBox.value !== doc.text) e.docBox.value = doc.text;
       gfLight(d.id);
     });
@@ -2516,7 +2587,7 @@
 
   function furtherSummaryLines() {
     var out = [], docs = GF.present(S.further);
-    if (docs.length) out.push(gfFill(GF_SUM_DOCS, { LIST: listAnd(docs.map(function (d) { return d.file; })) }));
+    if (docs.length) out.push(gfFill(GF_SUM_DOCS, { LIST: W.list(docs.map(function (d) { return d.file; })) }));
     else if (S.further.skipped) out.push(GF_SKIPPED);
     else if (GF.hasAnything(S.further)) out.push(GF_SUM_NONE);
     if (S.oldLifeMap && S.oldLifeMap.files.length) out.push(GF_OLD_SUM);
@@ -2614,23 +2685,24 @@
 
   function conSummaryLines(o) {
     var st = S.console, out = [];
-    if (CON.ownOn(st)) out.push('The Console: the one you already have, as Console.md, kept as you gave it (' + plural(st.own.text.length, 'character', 'characters') + ').');
+    if (CON.ownOn(st)) out.push(trn(st.own.text.length, 'The Console: the one you already have, as Console.md, kept as you gave it ({N} character).', 'The Console: the one you already have, as Console.md, kept as you gave it ({N} characters).'));
     else if (st.mode === 'own') { /* the box is empty: no Console is saved, and the one made here waits */ }
-    else if (!st.made) out.push('The Console: not made yet. Its answers are kept.');
-    else if (!o.chosen.length) out.push('The Console: not saved, because no conversations are selected.');
+    else if (!st.made) out.push(tr('The Console: not made yet. Its answers are kept.'));
+    else if (!o.chosen.length) out.push(tr('The Console: not saved, because no conversations are selected.'));
     else {
       var r = CON.make(st, Object.assign(conEnv(), { home: 'chatapp', homeFiles: {} }));
-      if (r.missing) out.push('The Console: not saved, because a name is missing.');
+      if (r.missing) out.push(tr('The Console: not saved, because a name is missing.'));
       else {
         // this is Console/, the copy with no file names in it; each home's folder has its own copy
-        out.push('The Console: Console/Console.md with no file names in it (' + plural(r.made.sizes[0].count, 'character', 'characters') + '), Console (5000).txt, Console (1500).txt and where each line came from, with ' + plural(r.kept.length, 'passage', 'passages') + '.');
+        out.push(tr('The Console: Console/Console.md with no file names in it ({SIZE}), Console (5000).txt, Console (1500).txt and where each line came from, with {PASSAGES}.',
+          { SIZE: trn(r.made.sizes[0].count, '{N} character', '{N} characters'), PASSAGES: trn(r.kept.length, '{N} passage', '{N} passages') }));
         out.push(PASSPORT_SUMMARY);
       }
     }
-    if (st.docs.length) out.push('Their own writings: ' + plural(st.docs.length, 'other document', 'other documents') + ' for your AI.');
+    if (st.docs.length) out.push(trn(st.docs.length, 'Their own writings: {N} other document for your AI.', 'Their own writings: {N} other documents for your AI.'));
     return out;
   }
-  var PASSPORT_SUMMARY = 'The Passport: Passport.md, with its answers in passport.json.';
+  var PASSPORT_SUMMARY = tr('The Passport: Passport.md, with its answers in passport.json.');
 
   function conChanged() { renderConsole(); updateSummary(); }
 
@@ -2648,18 +2720,18 @@
   /* ---- the Passport form: one field per question, each typed, or asked of the AI and its reply pasted */
 
   var ppEls = {};
-  var ASK_BUTTON = 'Ask {AI}';
-  var ASK_REPLY_LABEL = 'Paste {AI}\'s reply here';
-  var ASK_USE = 'Use this reply';
+  var ASK_BUTTON = tr('Ask {AI}');
+  var ASK_REPLY_LABEL = tr('Paste {AI}\'s reply here');
+  var ASK_USE = tr('Use this reply');
   // where the question goes, and where its reply comes back
-  var ASK_COPIED = 'Copied the question for {AI}. Paste it into a chat with {AI}, then paste the reply in the box above.';
-  var ASK_QUESTION = 'The question: {Q}';
-  var FROM_REPLY = 'From {AI}\'s reply, pasted by you.';
-  var FROM_YOU = 'Your words.';
-  var FROM_CHAT = 'From the chat file: {MODEL}. Typing here puts your words in its place.';
-  var FIELD_COUNT_OVER = '{N} of {MAX} characters. Longer than {MAX}: it is not in the Console or the Passport.';
-  var MORE_SUMMARY = 'More';
-  var OLD_NOT_BACK = 'Answers from the earlier Console questions were not put back: The Console now asks them as a Passport.';
+  var ASK_COPIED = tr('Copied the question for {AI}. Paste it into a chat with {AI}, then paste the reply in the box above.');
+  var ASK_QUESTION = tr('The question: {Q}');
+  var FROM_REPLY = tr('From {AI}\'s reply, pasted by you.');
+  var FROM_YOU = tr('Your words.', null, 'under a box: the person typed what is in it');
+  var FROM_CHAT = tr('From the chat file: {MODEL}. Typing here puts your words in its place.');
+  var FIELD_COUNT_OVER = tr('{N} of {MAX} characters. Longer than {MAX}: it is not in the Console or the Passport.', null, '{MAX} is always 2,000');
+  var MORE_SUMMARY = tr('More', null, 'opens the other questions of the form');
+  var OLD_NOT_BACK = tr('Answers from the earlier Console questions were not put back: The Console now asks them as a Passport.');
 
   function ppBuild() {
     var groups = {};
@@ -2694,14 +2766,14 @@
         e.use = el('button', { type: 'button', cls: 'button small primary', text: ASK_USE, 'aria-describedby': id + '-label' });
         e.status = el('p', { cls: 'status', role: 'status', 'aria-live': 'polite' });
         e.ask.addEventListener('click', async function () {
-          var ai = $('being-name').value.trim() || 'your AI';
+          var ai = aiShown();
           e.panel.hidden = false;
           e.ask.setAttribute('aria-expanded', 'true');
-          e.status.textContent = (await copyText(CON.askText(f.key))) ? ASK_COPIED.split('{AI}').join(ai) : COPY_FAILED;
+          e.status.textContent = (await copyText(CON.askText(f.key))) ? W.fill(ASK_COPIED, { AI: ai }) : COPY_FAILED;
           focusFirst([e.reply]);
         });
         e.use.addEventListener('click', function () {
-          if (!e.reply.value.trim()) { e.status.textContent = 'Nothing is pasted.'; return; }
+          if (!e.reply.value.trim()) { e.status.textContent = GF_NOTHING; return; }
           CON.setField(S.console, f.key, e.reply.value, 'reply');
           e.box.value = e.reply.value;
           e.reply.value = ''; e.status.textContent = '';
@@ -2722,12 +2794,12 @@
 
   /* Symbols suggested from the history: the AI's own most used symbols, each with a count and one message;
      a tick puts it in the field, an untick takes it out. Nothing goes in unless it is ticked. */
-  var SYM_BUTTON = 'Suggest from the history';
-  var SYM_NONE = 'No symbols found in {AI}\'s messages.';
-  var SYM_RUNS = 'Strings of symbols that come back:';
-  var SYM_SINGLE = 'The symbols {AI} uses most:';
-  var SYM_COUNT = '{N}, in {M}.';
-  var SYM_EXAMPLE = 'For example, {DATE}, in "{TITLE}": {EXCERPT}';
+  var SYM_BUTTON = tr('Suggest from the history');
+  var SYM_NONE = tr('No symbols found in {AI}\'s messages.');
+  var SYM_RUNS = tr('Strings of symbols that come back:');
+  var SYM_SINGLE = tr('The symbols {AI} uses most:');
+  var SYM_COUNT = tr('{N}, in {M}.', null, 'how often a symbol was used: "12 times, in 5 messages."');
+  var SYM_EXAMPLE = tr('For example, {DATE}, in "{TITLE}": {EXCERPT}', null, '{EXCERPT} is a piece of the message with the symbol in it');
   function symbolsSuggest(e) {
     var btn = el('button', { type: 'button', cls: 'button small', id: 'pp-symbols-suggest', 'aria-expanded': 'false', 'aria-controls': 'pp-symbols-found', text: SYM_BUTTON });
     var panel = el('div', { cls: 'paste-panel', id: 'pp-symbols-found' });
@@ -2742,14 +2814,14 @@
   }
   function renderSymbols(panel, e) {
     panel.textContent = '';
-    var ai = $('being-name').value.trim() || 'your AI';
+    var ai = aiShown();
     if (ensureLibrary()) return;
     var sug = GF.suggestSymbols(S.library, S.loaded.conversations);
-    if (!sug.runs.length && !sug.symbols.length) { panel.appendChild(el('p', { text: SYM_NONE.replace('{AI}', function () { return ai; }) })); return; }
+    if (!sug.runs.length && !sug.symbols.length) { panel.appendChild(el('p', { text: W.fill(SYM_NONE, { AI: ai }) })); return; }
     var k = 0;
     function group(head, items) {
       if (!items.length) return;
-      panel.appendChild(el('p', { text: head.replace('{AI}', function () { return ai; }) }));
+      panel.appendChild(el('p', { text: W.fill(head, { AI: ai }) }));
       var ul = el('ul', { cls: 'pp-symbols' });
       items.forEach(function (x) {
         var id = 'pp-sym-' + (k++);
@@ -2764,9 +2836,11 @@
         });
         var ex = x.example, cut = /^(\.\.\.)?([\s\S]*?)(\.\.\.)?$/.exec(ex.excerpt);
         // the message's own words in an element of their own, the dots that say it is cut outside it
-        var said = SYM_EXAMPLE.replace('{DATE}', function () { return C.fmtDate(ex.time, conTz()); }).replace('{TITLE}', function () { return ex.title; }).split('{EXCERPT}');
+        // (split first: a title that holds the mark itself is only filled in)
+        var often = W.fill(SYM_COUNT, { N: trn(x.count, '{N} time', '{N} times'), M: trn(x.messages, '{N} message', '{N} messages') });
+        var said = W.gather([often, SYM_EXAMPLE]).split('{EXCERPT}').map(function (t) { return W.fill(t, { DATE: SHOWN.date(ex.time, conTz()), TITLE: SHOWN.title(ex.title) }); });
         ul.appendChild(el('li', null, [el('div', { cls: 'check' }, [box, el('label', { for: id, cls: 'pp-symbol', text: x.text })]),
-          el('p', { cls: 'meta', id: id + '-said' }, [SYM_COUNT.replace('{N}', function () { return plural(x.count, 'time', 'times'); }).replace('{M}', function () { return plural(x.messages, 'message', 'messages'); }) + ' ' + said[0],
+          el('p', { cls: 'meta', id: id + '-said' }, [said[0],
             cut[1] || '', el('span', { cls: 'pp-symbol-said', text: cut[2] }), cut[3] || '', said[1] || ''])]));
       });
       panel.appendChild(ul);
@@ -2786,18 +2860,18 @@
       if (e.label.textContent !== lab) e.label.textContent = lab;
       if (e.box.value !== text) e.box.value = text;
       var said = '';
-      if (a && a.text.length > CON.FIELD_MAX) said = FIELD_COUNT_OVER.replace('{N}', function () { return C.fmtNum(a.text.length); }).replace(/\{MAX\}/g, function () { return C.fmtNum(CON.FIELD_MAX); });
-      else if (a) said = a.from === 'reply' ? FROM_REPLY.replace('{AI}', function () { return ai; }) : FROM_YOU;
+      if (a && a.text.length > CON.FIELD_MAX) said = W.fill(FIELD_COUNT_OVER, { N: W.num(a.text.length), MAX: W.num(CON.FIELD_MAX) });
+      else if (a) said = a.from === 'reply' ? W.fill(FROM_REPLY, { AI: ai }) : FROM_YOU;
       else if (f.key === 'birthModel') {
         if (known === null) known = S.loaded && libOptions().chosen.length ? CON.knownFacts(conEnv(), conTz()) : {};
-        if (known.birthModel) said = FROM_CHAT.replace('{MODEL}', function () { return known.birthModel; });
+        if (known.birthModel) said = W.fill(FROM_CHAT, { MODEL: known.birthModel });
       }
       if (e.said.textContent !== said) e.said.textContent = said;
       if (e.ask) {
-        var b = ASK_BUTTON.replace('{AI}', function () { return ai; });
+        var b = W.fill(ASK_BUTTON, { AI: ai });
         if (e.ask.textContent !== b) e.ask.textContent = b;
-        e.q.textContent = ASK_QUESTION.replace('{Q}', function () { return CON.askText(f.key); });
-        e.replyLabel.textContent = ASK_REPLY_LABEL.replace('{AI}', function () { return ai; });
+        e.q.textContent = W.fill(ASK_QUESTION, { Q: CON.askText(f.key) });
+        e.replyLabel.textContent = W.fill(ASK_REPLY_LABEL, { AI: ai });
       }
     });
   }
@@ -2815,7 +2889,7 @@
     var ok = !!S.loaded && libOptions().chosen.length > 0;
     $('con-none').hidden = ok;
     $('con-body').hidden = !ok;
-    $('con-none-line').textContent = S.loaded ? 'No conversations are selected yet.' : 'No chat file is open.';
+    $('con-none-line').textContent = S.loaded ? tr('No conversations are selected yet.') : tr('No chat file is open.');
     if (!ok) return;
     if (S.example && !S.example.consoleFilled) { S.example.consoleFilled = true; exampleConsole().then(function () { conChanged(); }); }
     $('con-example-line').hidden = !S.example;
@@ -2823,11 +2897,11 @@
     $('con-being-name').value = $('being-name').value; $('con-steward-name').value = $('steward-name').value;
     document.querySelectorAll('input[name=con-home]').forEach(function (r) { r.checked = r.value === st.home; });
     var marks = conQuotes();
-    $('con-lifemap-line').textContent = marks.length ? 'Quotes from Going further can go in the Console.' : 'No quotes from Going further yet. A Console can be made without them.';
-    var ai = $('being-name').value.trim() || 'your AI';
-    $('con-home-legend').textContent = 'Where will you talk with ' + ai + '?';
+    $('con-lifemap-line').textContent = marks.length ? tr('Quotes from Going further can go in the Console.') : tr('No quotes from Going further yet. A Console can be made without them.');
+    var ai = aiShown();
+    $('con-home-legend').textContent = tr('Where will you talk with {AI}?', { AI: ai });
     // its own words come before Make, folded shut
-    $('con-words-summary').textContent = 'Add some of ' + ai + '\'s own words (optional)';
+    $('con-words-summary').textContent = tr('Add some of {AI}\'s own words (optional)', { AI: ai });
     renderPassport(ai);
     renderConWords(marks);
     renderConOwn(ai);
@@ -2844,30 +2918,30 @@
     $('con-form').hidden = own;
     var ta = $('con-own-text'), sig = st.own ? st.own.sha256 : '';
     if (S.conOwnFor !== sig) { ta.value = st.own ? st.own.text : ''; S.conOwnFor = sig; }
-    $('con-own-count').textContent = st.own ? plural(st.own.text.length, 'character', 'characters') + '. ' + C.ownFits(st.own.text.length) : '';
+    $('con-own-count').textContent = st.own ? W.gather([trn(st.own.text.length, '{N} character.', '{N} characters.'), C.ownFits(st.own.text.length)]) : '';
   }
 
   /* Other documents for the AI: each with its name, its size and Remove. */
   function renderDocs(ai) {
-    $('con-docs-summary').textContent = 'Other documents for ' + ai;
+    $('con-docs-summary').textContent = tr('Other documents for {AI}', { AI: ai });
     var ul = $('con-docs-list');
     ul.textContent = '';
     S.console.docs.forEach(function (d, i) {
       var id = 'con-doc-rm-' + i;
       ul.appendChild(el('li', null, [el('span', { text: d.name }), el('span', { cls: 'meta', text: fmtBytes(d.bytes) }),
-        el('button', { type: 'button', cls: 'button small', id: id, text: 'Remove', 'aria-label': 'Remove ' + d.name, onclick: function () {
+        el('button', { type: 'button', cls: 'button small', id: id, text: tr('Remove'), 'aria-label': tr('Remove {FILE}', { FILE: d.name }), onclick: function () {
           CON.removeDoc(S.console, i);
-          $('con-docs-status').textContent = DOC_REMOVED.replace('{FILE}', function () { return d.name; });
+          $('con-docs-status').textContent = W.fill(DOC_REMOVED, { FILE: d.name });
           conChanged();
           focusFirst(['con-doc-rm-' + i, 'con-doc-rm-' + (i - 1), 'con-docs-add']);
         } })]));
     });
   }
-  var DOC_REMOVED = '{FILE} is taken out.';
-  var DOCS_ADDED = 'Added: {FILES}.';
-  var OWN_NOT_TEXT = '{FILE} could not be opened here: it is not a text file.';
-  var OWN_OPENED = 'Opened {FILE}. It is kept as it is.';
-  var OWN_GOES = 'Console.md is the Console for every home. Moving in puts it in each home\'s folder as it is.';
+  var DOC_REMOVED = tr('{FILE} is taken out.');
+  var DOCS_ADDED = tr('Added: {FILES}.');
+  var OWN_NOT_TEXT = tr('{FILE} could not be opened here: it is not a text file.');
+  var OWN_OPENED = tr('Opened {FILE}. It is kept as it is.');
+  var OWN_GOES = tr('Console.md is the Console for every home. Moving in puts it in each home\'s folder as it is.');
 
   /* A file read belongs to the history that asked for it: when another history (or the example) opens
      while it is read, its words are dropped, with every file read with it. */
@@ -2880,10 +2954,10 @@
       if (S.console !== st) return;
     }
     list.forEach(function (f, j) {
-      var r = got[j] === null ? CON.DOC_TOO_BIG.replace('{FILE}', function () { return f.name; }) : CON.addDoc(st, f.name, got[j]);
+      var r = got[j] === null ? W.fill(CON.DOC_TOO_BIG, { FILE: f.name }) : CON.addDoc(st, f.name, got[j]);
       if (r) why.push(r); else added.push(f.name);
     });
-    $('con-docs-status').textContent = (added.length ? DOCS_ADDED.replace('{FILES}', function () { return listAnd(added); }) + (why.length ? ' ' : '') : '') + why.join(' ');
+    $('con-docs-status').textContent = W.gather([added.length ? W.fill(DOCS_ADDED, { FILES: W.list(added) }) : null].concat(why));
     conChanged();
   }
 
@@ -2891,19 +2965,26 @@
     var st = S.console, u8 = new Uint8Array(await f.arrayBuffer());
     if (S.console !== st) return;
     var t = CON.textOf(u8);
-    if (t === null) { $('con-own-status').textContent = OWN_NOT_TEXT.replace('{FILE}', function () { return f.name; }); return; }
+    if (t === null) { $('con-own-status').textContent = W.fill(OWN_NOT_TEXT, { FILE: f.name }); return; }
     CON.setOwn(S.console, t, 'file', f.name);
     S.conOwnFor = null;
-    $('con-own-status').textContent = OWN_OPENED.replace('{FILE}', function () { return f.name; });
+    $('con-own-status').textContent = W.fill(OWN_OPENED, { FILE: f.name });
     conChanged();
+  }
+
+  function chosenLine() { return tr('Passages chosen: {N} of at most {MAX}.', { N: W.num(S.console.passages.length), MAX: W.num(CON.PASSAGES_MAX) }); }
+  /* Who said a passage, and when; with title, in which conversation. */
+  function saidLine(msg, title) {
+    var user = msg.role === 'user', v = { NAME: $(user ? 'steward-name' : 'being-name').value.trim(), DATE: SHOWN.date(msg.time, conTz()), TITLE: title };
+    if (title === undefined) return v.NAME ? tr('Said by {NAME}, {DATE}.', v) : user ? tr('Said by you, {DATE}.', v) : tr('Said by your AI, {DATE}.', v);
+    return v.NAME ? tr('Said by {NAME}, {DATE}, in "{TITLE}".', v) : user ? tr('Said by you, {DATE}, in "{TITLE}".', v) : tr('Said by your AI, {DATE}, in "{TITLE}".', v);
   }
 
   /* The passages: the quotes that passed the check in Going further, and the ones found in the book. */
   function renderConWords(marks) {
     var st = S.console;
-    $('con-count').textContent = 'Passages chosen: ' + C.fmtNum(st.passages.length) + ' of at most ' + CON.PASSAGES_MAX + '.';
+    $('con-count').textContent = chosenLine();
     $('con-gf').hidden = !marks.length;
-    var nm = { ai: $('being-name').value.trim() || 'your AI', you: $('steward-name').value.trim() || 'you' };
     function card(m, idp, i) {
       var p = m.passage, id = idp + i, msg = S.loaded.conversations.filter(function (c) { return c.key === p.key; })[0].nodes[p.node].msg;
       // every card's box is labelled "In the Console": its passage tells them apart
@@ -2917,8 +2998,8 @@
       });
       return el('li', { cls: 'con-card' + (msg.role === 'user' ? ' yours' : '') }, [
         el('blockquote', { cls: 'passage', id: id + '-words', text: m.text }),
-        el('p', { cls: 'meta', text: 'Said by ' + (msg.role === 'user' ? nm.you : nm.ai) + ', ' + C.fmtDate(msg.time, conTz()) + '. From the ' + m.q.docName + ', quote ' + m.q.n + '. ' + plural(m.text.length, 'character', 'characters') + '.' }),
-        el('div', { cls: 'check' }, [box, el('label', { for: id, text: 'In the Console' })]),
+        el('p', { cls: 'meta', text: W.gather([saidLine(msg), tr('From the {DOC}, quote {N}.', { DOC: GF_DOC_SHOWN[m.q.doc], N: W.num(m.q.n) }), trn(m.text.length, '{N} character.', '{N} characters.')]) }),
+        el('div', { cls: 'check' }, [box, el('label', { for: id, text: tr('In the Console') })]),
         box.checked ? intoChoice(p, id + '-into', id + '-words') : null]);
     }
     var list = $('con-gf-list');
@@ -2935,18 +3016,17 @@
       if (shown[CON.refOf(p)]) return;
       var rmId = 'con-rm-' + (nrm++);
       var r = CON.check(ctx, p);
-      var who = r.msg ? (r.msg.role === 'user' ? nm.you : nm.ai) : '';
       ul.appendChild(el('li', { cls: 'con-card' + (r.msg && r.msg.role === 'user' ? ' yours' : '') }, [
-        r.ok ? el('blockquote', { cls: 'passage', text: r.text }) : el('p', { cls: 'note', text: 'No longer in the Library: ' + r.why + '.' }),
-        r.msg ? el('p', { cls: 'meta', text: 'Said by ' + who + ', ' + C.fmtDate(r.msg.time, conTz()) + ', in "' + r.conv.title + '". ' + (p.source === 'lifemap' ? 'From the Life Map.' : p.source === 'further' ? 'From Going further.' : 'From the Library.') }) : null,
+        r.ok ? el('blockquote', { cls: 'passage', text: r.text }) : el('p', { cls: 'note', text: tr('No longer in the Library: {WHY}.', { WHY: r.why }, '{WHY} is a short reason: "its words are not in the chat file"') }),
+        r.msg ? el('p', { cls: 'meta', text: W.gather([saidLine(r.msg, SHOWN.title(r.conv.title)), p.source === 'lifemap' ? tr('From the Life Map.') : p.source === 'further' ? tr('From Going further.') : tr('From the Library.')]) }) : null,
         intoChoice(p, rmId + '-into', null),
-        el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'button small', id: rmId, text: 'Remove', 'aria-label': 'Remove this passage from the Console', onclick: function () { CON.setPassage(st, p, false); conChanged(); focusFirst([rmId, 'con-rm-' + (nrm - 2), 'con-find']); } })])]));
+        el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'button small', id: rmId, text: tr('Remove'), 'aria-label': tr('Remove this passage from the Console'), onclick: function () { CON.setPassage(st, p, false); conChanged(); focusFirst([rmId, 'con-rm-' + (nrm - 2), 'con-find']); } })])]));
     });
     renderFindList();
   }
 
   /* Where a chosen passage goes in the Console: Lines of yours, Words and phrases, or In your own words. */
-  var INTO_LABEL = 'Goes in';
+  var INTO_LABEL = tr('Goes in', null, 'label of a menu: the part of the Console this passage goes in');
   function intoChoice(p, id, describedBy) {
     var cur = (S.console.passages.filter(function (x) { return CON.refOf(x) === CON.refOf(p); })[0] || {}).into || 'own';
     var sel = el('select', { id: id, 'aria-describedby': describedBy });
@@ -2965,12 +3045,12 @@
     if (q) convs = convs.filter(function (c) { return C.searchText(c, S.cuts, S.choices, hiddenOn()).indexOf(q) >= 0; });
     convs.slice(0, PAGE).forEach(function (c) {
       var f = factsOf(c);
-      ul.appendChild(el('li', null, [el('span', { cls: 'title', text: c.title }),
-        el('button', { type: 'button', cls: 'button small read', text: 'Read', 'aria-label': 'Read ' + c.title, onclick: function () { S.readerConsole = true; S.addOpen = null; openReader(c.key); } }),
-        el('div', { cls: 'meta', text: C.dateRange(f.first, f.last, zone()) + ' | ' + plural(f.messages, 'message', 'messages') })]));
+      ul.appendChild(el('li', null, [el('span', { cls: 'title', text: SHOWN.title(c.title) }),
+        el('button', { type: 'button', cls: 'button small read', text: tr('Read', null, 'button: open this chat'), 'aria-label': tr('Read {TITLE}', { TITLE: SHOWN.title(c.title) }, 'button: open this chat'), onclick: function () { S.readerConsole = true; S.addOpen = null; openReader(c.key); } }),
+        el('div', { cls: 'meta', text: SHOWN.range(f.first, f.last, zone()) + ' | ' + trn(f.messages, '{N} message', '{N} messages') })]));
     });
-    if (!convs.length) ul.appendChild(el('li', { cls: 'meta', text: 'No conversation in the Library holds these words.' }));
-    else if (convs.length > PAGE) ul.appendChild(el('li', { cls: 'meta', text: 'Showing ' + C.fmtNum(PAGE) + ' of ' + C.fmtNum(convs.length) + '.' }));
+    if (!convs.length) ul.appendChild(el('li', { cls: 'meta', text: tr('No conversation in the Library holds these words.') }));
+    else if (convs.length > PAGE) ul.appendChild(el('li', { cls: 'meta', text: tr('Showing {N} of {TOTAL}.', { N: W.num(PAGE), TOTAL: W.num(convs.length) }) }));
   }
 
   /* Adds a selected range from the reader. Returns null, or why it was turned away. */
@@ -2978,16 +3058,16 @@
     var ctx = LM.checkContext(S.loaded, libOptions());
     var r = CON.fromRange(ctx, key, node, part, start, end);
     if (r.error) return r.error;
-    if (CON.isIn(S.console, r.passage)) return 'This passage is already in the Console.';
+    if (CON.isIn(S.console, r.passage)) return tr('This passage is already in the Console.');
     var why = CON.setPassage(S.console, r.passage, true);
     if (why) return why;
-    $('reader-added').textContent = 'Added to the Console: ' + plural(end - start, 'character', 'characters') + '. Passages chosen: ' + C.fmtNum(S.console.passages.length) + ' of at most ' + CON.PASSAGES_MAX + '.';
+    $('reader-added').textContent = W.gather([trn(end - start, 'Added to the Console: {N} character.', 'Added to the Console: {N} characters.'), chosenLine()]);
     updateSummary();
     return null;
   }
 
   var KIND_WORDS = CON.KIND;
-  var COPY_FAILED = 'This browser did not let the page copy. Select the text above and copy it yourself.';
+  var COPY_FAILED = tr('This browser did not let the page copy. Select the text above and copy it yourself.');
   function renderConMade() {
     var st = S.console, card = $('con-made');
     if (st.mode === 'own') { renderOwnMade(card); return; }
@@ -3004,15 +3084,15 @@
       var body;
       if (b.key && S.conEdit === b.key) body = conEditor(b);
       else {
-        body = el('div', { cls: 'con-text', text: b.empty ? 'This part is left out.' : b.text });
+        body = el('div', { cls: 'con-text', text: b.empty ? tr('This part is left out.') : b.text });
         if (b.key) body.id = 'con-part-' + b.key;
         else if (b.field) body.id = 'con-answer-' + b.field;
         if (b.empty) body.className = 'con-text con-empty';
       }
-      if (b.key && S.conEdit !== b.key) mark.appendChild(el('button', { type: 'button', cls: 'button small con-edit', text: 'Edit', 'data-key': b.key, 'aria-describedby': 'con-part-' + b.key,
+      if (b.key && S.conEdit !== b.key) mark.appendChild(el('button', { type: 'button', cls: 'button small con-edit', text: tr('Edit'), 'data-key': b.key, 'aria-describedby': 'con-part-' + b.key,
         onclick: function () { S.conEdit = b.key; S.conEditDraft = null; $('con-edit-said').textContent = ''; renderConMade(); var t = $('con-edit-text'); if (t && t.focus) t.focus(); } }));
       // a line that holds an answer is changed through its question on the form
-      if (b.field) mark.appendChild(el('button', { type: 'button', cls: 'button small con-edit-answer', text: 'Edit', 'data-field': b.field, 'aria-describedby': 'con-answer-' + b.field,
+      if (b.field) mark.appendChild(el('button', { type: 'button', cls: 'button small con-edit-answer', text: tr('Edit'), 'data-field': b.field, 'aria-describedby': 'con-answer-' + b.field,
         onclick: function () { editAnswer(b.field); } }));
       pv.appendChild(el('div', { cls: 'con-block ' + b.kind + (b.head ? ' con-head' : '') + (b.first ? '' : ' joined') }, [mark, body]));
     });
@@ -3022,11 +3102,11 @@
     r.made.sizes.filter(function (sz) { return st.home === 'chatapp' || sz.id === 'full'; }).forEach(function (sz) {
       var st2 = el('p', { cls: 'status', role: 'status', 'aria-live': 'polite' }), name = shownFile(st.home, sz);
       ul.appendChild(el('li', null, [el('p', null, [el('strong', { text: name }), ': ' + CON.countLine(sz)]),
-        (sz.id !== 'full' || sz.leaves !== 'Leaves out nothing.') ? el('p', { cls: 'meta', text: sz.leaves }) : null,
+        (sz.id !== 'full' || sz.leaves !== tr('Leaves out nothing.')) ? el('p', { cls: 'meta', text: sz.leaves }) : null,
         // a size longer than its limit is not offered to copy
-        sz.over ? null : el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'button small', text: 'Copy', 'aria-label': 'Copy ' + name, onclick: async function () {
-          st2.textContent = (await copyText(sz.text)) ? 'Copied ' + name + '.' : COPY_FAILED;
-          if (st2.textContent === COPY_FAILED) showText(name, plural(sz.count, 'character', 'characters') + '.', sz.text);
+        sz.over ? null : el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'button small', text: tr('Copy'), 'aria-label': tr('Copy {FILE}', { FILE: name }), onclick: async function () {
+          st2.textContent = (await copyText(sz.text)) ? tr('Copied {FILE}.', { FILE: name }) : COPY_FAILED;
+          if (st2.textContent === COPY_FAILED) showText(name, trn(sz.count, '{N} character.', '{N} characters.'), sz.text);
         } })]), st2]));
     });
     // for ChatGPT or another chat app: where it goes, and one button for each plan's size
@@ -3034,14 +3114,14 @@
     $('con-chatgpt').hidden = !chat;
     $('con-chatgpt-where').textContent = C.CHATGPT_WHERE;
     $('con-chatgpt-phone').textContent = C.CHATGPT_PHONE;
-    $('con-chatgpt-replaces').textContent = C.CHATGPT_REPLACES + ' ' + C.CHATGPT_NEW;
+    $('con-chatgpt-replaces').textContent = W.gather([C.CHATGPT_REPLACES, C.CHATGPT_NEW]);
     $('con-copy-1500').hidden = z[2].over; $('con-copy-5000').hidden = z[1].over;
     $('con-chatgpt-over').hidden = !z[2].over;
-    $('con-chatgpt-over').textContent = z[1].over ? 'The Console is longer than 5,000 characters. Shorter answers or shorter edits are needed.'
-      : 'The Console is longer than 1,500 characters. Shorter answers or shorter edits are needed for the free plan.';
+    $('con-chatgpt-over').textContent = z[1].over ? tr('The Console is longer than 5,000 characters. Shorter answers or shorter edits are needed.')
+      : tr('The Console is longer than 1,500 characters. Shorter answers or shorter edits are needed for the free plan.');
     if (S.conSizesFor !== st.home) { S.conSizesFor = st.home; $('con-all-sizes').open = !chat; }
-    var goes = { chatapp: 'For a chat app\'s instructions box: Console (1500).txt for a box of up to 1,500 characters, Console (5000).txt for one of up to 5,000.',
-      openwebui: 'For Open WebUI: Console.md, as the system prompt. Moving in puts it in For Open WebUI/System prompt.txt.', nook: 'For the Nook: Console.md, as one memory file. Moving in puts it in For the Nook/memory/console.md.' }[st.home] || '';
+    var goes = { chatapp: tr('For a chat app\'s instructions box: Console (1500).txt for a box of up to 1,500 characters, Console (5000).txt for one of up to 5,000.'),
+      openwebui: tr('For Open WebUI: Console.md, as the system prompt. Moving in puts it in For Open WebUI/System prompt.txt.'), nook: tr('For the Nook: Console.md, as one memory file. Moving in puts it in For the Nook/memory/console.md.') }[st.home] || '';
     $('con-goes').textContent = goes;
   }
 
@@ -3057,10 +3137,10 @@
     $('con-chatgpt').hidden = true;
     var ul = $('con-sizes'), n = st.own.text.length, said = el('p', { cls: 'status', role: 'status', 'aria-live': 'polite' });
     ul.textContent = '';
-    ul.appendChild(el('li', null, [el('p', null, [el('strong', { text: 'Console.md' }), ': ' + plural(n, 'character', 'characters') + '. ' + C.ownFits(n)]),
-      el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'button small', text: 'Copy', 'aria-label': 'Copy Console.md', onclick: async function () {
-        said.textContent = (await copyText(st.own.text)) ? 'Copied Console.md.' : COPY_FAILED;
-        if (said.textContent === COPY_FAILED) showText('Console.md', plural(n, 'character', 'characters') + '.', st.own.text);
+    ul.appendChild(el('li', null, [el('p', null, [el('strong', { text: 'Console.md' }), ': ' + W.gather([trn(n, '{N} character.', '{N} characters.'), C.ownFits(n)])]),
+      el('div', { cls: 'row' }, [el('button', { type: 'button', cls: 'button small', text: tr('Copy'), 'aria-label': tr('Copy {FILE}', { FILE: 'Console.md' }), onclick: async function () {
+        said.textContent = (await copyText(st.own.text)) ? tr('Copied {FILE}.', { FILE: 'Console.md' }) : COPY_FAILED;
+        if (said.textContent === COPY_FAILED) showText('Console.md', trn(n, '{N} character.', '{N} characters.'), st.own.text);
       } })]), said]));
     if (S.conSizesFor !== 'own') { S.conSizesFor = 'own'; $('con-all-sizes').open = true; }
     $('con-goes').textContent = OWN_GOES;
@@ -3095,15 +3175,15 @@
     }
     return el('div', { cls: 'con-editor' }, [
       !headOnly && cur.marks ? el('p', { cls: 'con-edit-head', text: cur.head }) : null,
-      el('label', { for: 'con-edit-text', text: headOnly ? 'Your words for this heading' : 'Your words for this part' }), ta,
+      el('label', { for: 'con-edit-text', text: headOnly ? tr('Your words for this heading') : tr('Your words for this part') }), ta,
       el('div', { cls: 'row' }, [
-        el('button', { type: 'button', cls: 'button primary small', text: 'Save my words', onclick: function () {
+        el('button', { type: 'button', cls: 'button primary small', text: tr('Save my words'), onclick: function () {
           var why = CON.setEdit(S.console, b.key, whole(ta.value));
           if (why) { said.textContent = why; return; }
-          done(!ta.value.trim() ? 'This part is left out of the Console.' : 'Your words are kept for this part.');
+          done(!ta.value.trim() ? tr('This part is left out of the Console.') : tr('Your words are kept for this part.'));
         } }),
-        el('button', { type: 'button', cls: 'button small', text: 'Put back the page\'s words', onclick: function () { CON.putBackEdit(S.console, b.key); done('The page\'s words are back for this part.'); } }),
-        el('button', { type: 'button', cls: 'button small', text: 'Cancel', onclick: function () { S.conEdit = null; S.conEditDraft = null; renderConMade(); editBack(b.key); } })]),
+        el('button', { type: 'button', cls: 'button small', text: tr('Put back the page\'s words'), onclick: function () { CON.putBackEdit(S.console, b.key); done(tr('The page\'s words are back for this part.')); } }),
+        el('button', { type: 'button', cls: 'button small', text: tr('Cancel'), onclick: function () { S.conEdit = null; S.conEditDraft = null; renderConMade(); editBack(b.key); } })]),
       said]);
   }
 
@@ -3113,7 +3193,7 @@
     var missing = !nb && !ns ? 'both' : !nb ? 'ai' : !ns ? 'you' : null;
     if (missing) { status.textContent = CON.missingLine(missing); return false; }
     st.made = true;
-    status.textContent = 'The Console is made. It is below.';
+    status.textContent = tr('The Console is made. It is below.');
     conChanged();
     var card = $('con-made');
     if (card.scrollIntoView) card.scrollIntoView({ block: 'start' });
@@ -3157,8 +3237,8 @@
         var r = CON.make(S.console, conEnv()), sz = r.made.sizes[b[1]];
         if (r.missing || sz.over) return;
         var ok = await copyText(sz.text);
-        $('con-chatgpt-status').textContent = ok ? 'Copied ' + sz.file + '. ' + plural(sz.count, 'character', 'characters') + '.' : COPY_FAILED;
-        if (!ok) showText(sz.file, plural(sz.count, 'character', 'characters') + '.', sz.text);
+        $('con-chatgpt-status').textContent = ok ? W.gather([tr('Copied {FILE}.', { FILE: sz.file }), trn(sz.count, '{N} character.', '{N} characters.')]) : COPY_FAILED;
+        if (!ok) showText(sz.file, trn(sz.count, '{N} character.', '{N} characters.'), sz.text);
       });
     });
     $('con-find').addEventListener('click', function () {
@@ -3259,7 +3339,7 @@
     $('pick-more').addEventListener('change', function () {
       var more = Array.prototype.slice.call($('pick-more').files || []);
       if (more.length === 1 && TEXT_FILE.test(more[0].name)) pasteFromFile(more[0]);
-      else if (more.some(function (f) { return TEXT_FILE.test(f.name); })) showAlert('Text files are opened one at a time, with Paste a chat.', true);
+      else if (more.some(function (f) { return TEXT_FILE.test(f.name); })) showAlert(tr('Text files are opened one at a time, with Paste a chat.'), true);
       else if (more.length && S.loaded) readAgain(givenBlobs().concat(more));
       $('pick-more').value = '';
     });
@@ -3293,6 +3373,12 @@
     $('reader-export-version').addEventListener('click', useExportVersion);
 
     ['being-name', 'steward-name'].forEach(function (id) { $(id).addEventListener('change', clearLibraryResult); });
+    if (window.PresenceLanguages && window.PresenceLanguages.all.length > 1) {
+      Array.prototype.forEach.call($('language').options, function (o) { $('ai-language').appendChild(o.cloneNode(true)); });
+      $('ai-language-field').hidden = false;
+      $('ai-language').addEventListener('change', function () { setAiLanguage($('ai-language').value); clearLibraryResult(); renderConsole(); });
+    }
+    setAiLanguage(pageLanguage());
     // the Console's two name boxes are the same two names as on Save my book, kept in step
     [['being-name', 'con-being-name'], ['steward-name', 'con-steward-name']].forEach(function (pair) {
       $(pair[0]).addEventListener('input', function () { $(pair[1]).value = $(pair[0]).value; syncReceipts(); });
@@ -3345,7 +3431,7 @@
   function startFromAddress() { var h = window.location && window.location.hash; if (h === '#example') return openExample(true); }
   startFromAddress();
   // for checks run by the builder; holds no data until a file is chosen
-  window.PresencePage = { state: S, renderFurther: renderFurther, leaveOutRange: leaveOutRange, chooseVersion: chooseVersion, setFilter: setFilter, clearFilters: clearFilters, filtersLine: filtersLine, loadFiles: loadFiles, libOptions: libOptions, saveMoving: saveMoving, renderMoving: renderMoving, hasNow: hasNow, openSaved: openSaved, makeLibrary: makeLibrary, goStep: goStep,
+  window.PresencePage = { state: S, setAiLanguage: setAiLanguage, renderFurther: renderFurther, leaveOutRange: leaveOutRange, chooseVersion: chooseVersion, setFilter: setFilter, clearFilters: clearFilters, filtersLine: filtersLine, loadFiles: loadFiles, libOptions: libOptions, saveMoving: saveMoving, renderMoving: renderMoving, hasNow: hasNow, openSaved: openSaved, makeLibrary: makeLibrary, goStep: goStep,
     renderReader: renderReader, openReader: openReader, saveFolder: saveFolder, openExample: openExample, closeExample: closeExample,
     summaryLines: summaryLines, startFromAddress: startFromAddress, saveBook: saveBook, lookAtBook: lookAtBook, readDate: readDate, renderMoving: renderMoving, setMoving: setMoving,
     renderConsole: renderConsole, chooseConHome: chooseConHome, makeConsole: makeConsole, conAddRange: conAddRange, conEnv: function () { return conEnv(); }, conQuotes: function () { return conQuotes(); },

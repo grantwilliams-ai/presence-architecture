@@ -94,7 +94,7 @@ test('the Open WebUI and chat app steps say what is needed first, name the Binde
   const f = await s.ui.saveMoving();
   const ow = f.files.find((x) => x.name === 'Juniper/For Open WebUI/Steps.txt').data.split('\n');
   assert.deepEqual(ow.slice(0, 6), ['Open WebUI: the steps for Juniper', '',
-    'Before you start: Open WebUI must be installed and running, with at least one model to chat with. To learn how: https://docs.openwebui.com/',
+    'Before you start: Open WebUI must be installed and running, with at least one model to chat with. To learn how, with pictures: https://sovereignsteward.ai/open-webui/',
     'Unzip Juniper.zip first. These steps use the folder For Open WebUI/ inside it.', '', 'What is in this folder:']);
   assert.ok(ow.includes('- Binder/: for the notes Juniper writes as you read the saved conversations together, with Walk.html.'));
   assert.ok(ow.includes('Your saved conversations stay with you, in the main folder, Juniper/: Library.html and Library/. The volumes to attach later are the files in Library/.'));
@@ -111,7 +111,7 @@ test('the Open WebUI and chat app steps say what is needed first, name the Binde
 });
 
 test('Ask says where the question goes; the versions tag says what it means; each card\'s Console line is whole', async () => {
-  assert.ok(UI.includes("var ASK_COPIED = 'Copied the question for {AI}. Paste it into a chat with {AI}, then paste the reply in the box above.';"));
+  assert.ok(UI.includes("var ASK_COPIED = tr('Copied the question for {AI}. Paste it into a chat with {AI}, then paste the reply in the box above.');"));
   const s = screen();
   await s.ui.loadFiles([asFile(chatgptSet('old'), 'conversations.json')]);
   s.ui.goStep('library');

@@ -6,8 +6,13 @@
 (function (root) {
   'use strict';
   var isNode = typeof module !== 'undefined' && module.exports;
+  var W = isNode ? require('./words.js') : root.PresenceWords, tr = W.tr, trn = W.trn, P = W.paper, ptr = P.tr;
+  var EN = W.make({});           // the English words, whatever the page's language: for what going-further.json stores
   var C = isNode ? require('./core.js') : root.PresenceCore;
   var T = isNode ? require('./texts.js') : root.PresenceTexts;
+
+  // everything below is built again when the AI's language changes (W.paper.use): the same object, new words
+  function build() {
 
   /* ------------------------------------------------------------------ settings: each is a one-place change */
 
@@ -22,39 +27,37 @@
   var MAKERS = ['being', 'archivist'];
   var FOLDER = 'Going further/';
   var RECORD_FILE = 'Going further/going-further.json';
-  var EVERY_VOLUME = 'That is every volume.';
-  var GO = 'Go';
+  var EVERY_VOLUME = ptr('That is every volume.', null, 'the prompts name these words: they must be the same there');
+  var GO = ptr('Go', null, 'the prompts name this word, said to the AI to begin: it must be the same there');
   var NEARBY_MIN = 8;        // a quote not found: the longest opening of at least this many characters found in its message
   var NEARBY_MORE = 80;      // shown with this many characters of the message after it
   var SYMBOLS_MAX = 12;
 
   /* ------------------------------------------------------------------ the words */
 
-  var MAKER_WORDS = { being: '{AI} itself', archivist: 'another AI, as archivist' };
-  var MADE_BY = { being: 'Made by {AI} itself.', archivist: 'Made by another AI, as archivist.' };
-  var CHECKED_ON = 'Quotes checked against the Library by the Presence Architecture Kit on {DATE}: {SUMMARY}';
-  var NOT_CHECKED = 'Quotes not checked by the Presence Architecture Kit.';
-  var REMOVED_LINE = '{N} not found, taken out by the page.';
-  var NOOK_LOCATORS = 'The volume numbers in the Locators are those of the Library in the saved folder. In Chamber/library/ the C and M numbers and the id are the same; the volume number may differ.';
-  var S_QUOTES = '{N} quotes';
-  var S_QUOTE = '1 quote';
-  var S_EXACT = '{N} word for word';
-  var S_SPACING = '{N} differ only in spacing';
-  var S_NOTFOUND = '{N} not found';
-  var S_NOLOC = '{N} with a Locator that names no message';
-  var S_NONE = 'No quotes.';
-  var S_UNREAD = '{N} QUOTE blocks could not be read: each needs its words, then the Locator line, then END QUOTE.';
-  var S_LOCATORS = 'Locators in the text: {N}, every one names a message in the Library.';
-  var S_LOCATORS_BAD = 'Locators in the text: {N}. {BAD} name no message in the Library: {LIST}.';
+  var MAKER_WORDS = { being: tr('{AI} itself', null, 'choice: who writes it'), archivist: tr('another AI, as archivist', null, 'choice: who writes it') };
+  var MADE_BY = { being: tr('Made by {AI} itself.'), archivist: tr('Made by another AI, as archivist.') };
+  var CHECKED_ON = tr('Quotes checked against the Library by the Presence Architecture Kit on {DATE}: {SUMMARY}');
+  var NOT_CHECKED = tr('Quotes not checked by the Presence Architecture Kit.');
+  var NOOK_LOCATORS = tr('The volume numbers in the Locators are those of the Library in the saved folder. In Chamber/library/ the C and M numbers and the id are the same; the volume number may differ.');
+  /* The parts of the check that count. Where English says the same for one and many, other languages may not. */
+  function removedLine(n) { return trn(n, '{N} not found, taken out by the page.', '{N} not found, taken out by the page.'); }
+  function sQuotes(n, list) { return trn(n, '{N} quote: {LIST}.', '{N} quotes: {LIST}.', { LIST: list }); }
+  function sExact(n) { return trn(n, '{N} word for word', '{N} word for word'); }
+  function sSpacing(n) { return trn(n, '{N} differ only in spacing', '{N} differ only in spacing'); }
+  function sNotFound(n) { return trn(n, '{N} not found', '{N} not found'); }
+  function sNoLocator(n) { return trn(n, '{N} with a Locator that names no message', '{N} with a Locator that names no message'); }
+  var S_NONE = tr('No quotes.');
+  function sUnread(n) { return trn(n, '{N} QUOTE blocks could not be read: each needs its words, then the Locator line, then END QUOTE.', '{N} QUOTE blocks could not be read: each needs its words, then the Locator line, then END QUOTE.'); }
+  function sLocators(n) { return trn(n, 'Locators in the text: {N}, every one names a message in the Library.', 'Locators in the text: {N}, every one names a message in the Library.'); }
+  function sLocatorsBad(cited, missing) { return trn(missing.length, 'Locators in the text: {CITED}. {N} name no message in the Library: {LIST}.', 'Locators in the text: {CITED}. {N} name no message in the Library: {LIST}.', { CITED: W.num(cited), LIST: W.commas(missing) }); }
 
   /* ------------------------------------------------------------------ helpers */
 
-  function fill(t, v) { return t.replace(/\{(AI|N|DATE|SUMMARY|BAD|LIST|DOC)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
+  function fill(t, v) { return t.replace(/\{(AI|N|DATE|SUMMARY|LIST|DOC)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
   function sha(s) { return C.sha256Bytes(C.utf8Bytes(s)); }
-  function num(n) { return C.fmtNum(n); }
   function dayOf(date) { date = date || new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate()); }
   function nl(s) { return String(s === null || s === undefined ? '' : s).replace(/\r\n?/g, '\n'); }
-  function listAnd(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; }
 
   function newDoc() { return { maker: null, at: 0, replies: [], replyBasis: [], replyMaker: [], text: '', check: null, checkBasis: null, choice: null, removed: 0, checkedOn: null, basis: null, needsReview: false, madeBy: null, now: null }; }
 
@@ -88,18 +91,19 @@
 
   /* ------------------------------------------------------------------ the prompts and the batches */
 
-  function volumeList(lib) {
-    var v = lib && lib.volumes || [];
+  /* words: the words it is said in; the prompts', when none are given (EN: as going-further.json stores it). */
+  function volumeList(lib, words) {
+    var v = lib && lib.volumes || [], ptr = (words || P).tr;
     if (!v.length) return '';
-    return v.length === 1 ? v[0].fileName : v[0].fileName + ' to ' + v[v.length - 1].fileName;
+    return v.length === 1 ? v[0].fileName : ptr('{FIRST} to {LAST}', { FIRST: v[0].fileName, LAST: v[v.length - 1].fileName }, 'two file names: volume-001.md to volume-012.md');
   }
 
   /* The prompt, with [NAME], [STEWARD] and the volume list filled in, in one pass. */
   function promptText(docId, maker, names, lib) {
-    var t = T.prompts[docId][maker === 'archivist' ? 'archivist' : 'being'];
+    var t = (P.pack.prompts || T.prompts)[docId][maker === 'archivist' ? 'archivist' : 'being'];
     var list = volumeList(lib);
-    return t.replace(/\[NAME\]|\[STEWARD\]|volumes \[list\]/g, function (m) {
-      return m === '[NAME]' ? names.ai : m === '[STEWARD]' ? names.you : list ? 'volumes ' + list : m;
+    return t.replace(/\[NAME\]|\[STEWARD\]|\[list\]/g, function (m) {
+      return m === '[NAME]' ? names.ai : m === '[STEWARD]' ? names.you : list || m;
     });
   }
 
@@ -168,10 +172,12 @@
   var QUOTE_RE = /^QUOTE\s*\n((?:(?!^(?:END )?QUOTE[ \t]*$)[\s\S])*?)\n\s*(?:Locator:\s*)?(V\d+ C\d+ M\d+ id:\S+)\s*\nEND QUOTE/gm;
   var LOCATOR_RE = /V\d+ C\d+ M\d+ id:\S+/g;
   /* One reader for every Locator, in a QUOTE block or in the text: as written, or, when that names no
-     message, without the punctuation that may follow it in a sentence. */
+     message, without the punctuation that may follow it in a sentence. Japanese, Chinese and Arabic put their marks, or the next
+     word, right after it: an id holds none of those letters. */
   var TRAILING = /[.,;:!?)\]}"'\u201d\u2019\u00bb]$/;
   function readLocator(raw, msgs) {
     var l = raw.replace(/^Locator:\s*/, '').trim();
+    if (!msgs[l]) l = l.replace(/[^\x20-\x7e].*$/, '');
     while (!msgs[l] && TRAILING.test(l) && l.length > 1) l = l.slice(0, -1);
     return l;
   }
@@ -232,27 +238,25 @@
   /* The check in one short line, for the top of the saved file. */
   function summary(ch) {
     if (!ch.quotes.length) return S_NONE;
-    var bits = [fill(S_EXACT, { N: num(ch.exact) })];
-    if (ch.spacing) bits.push(fill(S_SPACING, { N: num(ch.spacing) }));
-    if (ch.notFound) bits.push(fill(S_NOTFOUND, { N: num(ch.notFound) }));
-    if (ch.noLocator) bits.push(fill(S_NOLOC, { N: num(ch.noLocator) }));
-    return (ch.quotes.length === 1 ? S_QUOTE : fill(S_QUOTES, { N: num(ch.quotes.length) })) + ': ' + listAnd(bits) + '.';
+    var bits = [sExact(ch.exact)];
+    if (ch.spacing) bits.push(sSpacing(ch.spacing));
+    if (ch.notFound) bits.push(sNotFound(ch.notFound));
+    if (ch.noLocator) bits.push(sNoLocator(ch.noLocator));
+    return sQuotes(ch.quotes.length, W.list(bits));
   }
 
   /* The check as saved: the summary, and, as on the screen, the blocks that could not be read and the
      Locators that name no message. */
   function savedSummary(ch) {
-    var out = [ch.quotes.length || !ch.unreadable ? summary(ch) : null];
-    if (ch.unreadable) out.push(fill(S_UNREAD, { N: num(ch.unreadable) }));
-    if (ch.locators.missing.length) out.push(fill(S_LOCATORS_BAD, { N: num(ch.locators.cited), BAD: num(ch.locators.missing.length), LIST: ch.locators.missing.join(', ') }));
-    return out.filter(Boolean).join(' ');
+    return W.gather([ch.quotes.length || !ch.unreadable ? summary(ch) : null, ch.unreadable ? sUnread(ch.unreadable) : null,
+      ch.locators.missing.length ? sLocatorsBad(ch.locators.cited, ch.locators.missing) : null]);
   }
 
   /* The check for the screen: the summary, the locators, and each quote that failed. */
   function report(ch) {
     var lines = [summary(ch)];
-    if (ch.unreadable) lines.push(fill(S_UNREAD, { N: num(ch.unreadable) }));
-    lines.push(ch.locators.missing.length ? fill(S_LOCATORS_BAD, { N: num(ch.locators.cited), BAD: num(ch.locators.missing.length), LIST: ch.locators.missing.join(', ') }) : fill(S_LOCATORS, { N: num(ch.locators.cited) }));
+    if (ch.unreadable) lines.push(sUnread(ch.unreadable));
+    lines.push(ch.locators.missing.length ? sLocatorsBad(ch.locators.cited, ch.locators.missing) : sLocators(ch.locators.cited));
     return lines;
   }
   function failed(ch) { return ch.quotes.filter(function (q) { return q.result === 'notFound' || q.result === 'noLocator'; }); }
@@ -318,8 +322,8 @@
   /* ------------------------------------------------------------------ the saved files */
 
   function headLines(d, names, ch, nook) {
-    var L = [fill(MADE_BY[d.madeBy || d.maker] || MADE_BY.archivist, { AI: names.ai }) + ' ' + (ch ? fill(CHECKED_ON, { DATE: d.checkedOn || dayOf(), SUMMARY: savedSummary(ch) }) : NOT_CHECKED) +
-      (d.removed ? ' ' + fill(REMOVED_LINE, { N: num(d.removed) }) : '')];
+    var L = [W.gather([fill(MADE_BY[d.madeBy || d.maker] || MADE_BY.archivist, { AI: names.ai }), ch ? fill(CHECKED_ON, { DATE: d.checkedOn || dayOf(), SUMMARY: savedSummary(ch) }) : NOT_CHECKED,
+      d.removed ? removedLine(d.removed) : null])];
     if (nook) L.push(NOOK_LOCATORS);
     return L.join('\n');
   }
@@ -344,7 +348,7 @@
           locatorsCited: dc.locators.cited, locatorsMissing: dc.locators.missing,
           failed: failed(dc).map(function (q) { return { n: q.n, locator: q.locator, result: q.result }; }) } : null };
     });
-    return JSON.stringify({ format: 'presence-kit-going-further/1', skipped: !!st.skipped, batchCharacters: BATCH_CHARS, volumes: lib ? volumeList(lib) : null, docs: docs }, null, 1) + '\n';
+    return JSON.stringify({ format: 'presence-kit-going-further/1', skipped: !!st.skipped, batchCharacters: BATCH_CHARS, volumes: lib ? volumeList(lib, EN) : null, docs: docs }, null, 1) + '\n';
   }
 
   function restore(rec, files, lib) {
@@ -401,12 +405,12 @@
       var json = recordJson(st, a.library);
       files.push({ name: RECORD_FILE, data: json });
       return { files: files, recordKey: 'goingFurther', record: { file: RECORD_FILE, sha256: sha(json) },
-        readMe: present(st).length ? fill(READ_ME, { LIST: listAnd(present(st).map(function (d) { return d.file; })) }) : null,
+        readMe: present(st).length ? fill(READ_ME, { LIST: W.list(present(st).map(function (d) { return d.file; })) }) : null,
         readMeLater: [READ_ME_LATER], forHomes: docs.length ? { further: docs } : null };
     };
   }
-  var READ_ME = 'Going further/ holds {LIST}: documents made from the history by an AI, each with a line at the top on who made it and how its quotes were checked.';
-  var READ_ME_LATER = 'Going further/going-further.json: every prompt choice, reply and document of Going further, for reopening this folder in the page.';
+  var READ_ME = tr('Going further/ holds {LIST}: documents made from the history by an AI, each with a line at the top on who made it and how its quotes were checked.');
+  var READ_ME_LATER = tr('Going further/going-further.json: every prompt choice, reply and document of Going further, for reopening this folder in the page.');
 
   /* ------------------------------------------------------------------ the quotes that passed, for the Console */
 
@@ -437,7 +441,7 @@
   function chapters(st, lib) {
     var d = st && st.docs.lifeMap;
     if (!hasDoc(d) || !lib || !readyForHomes(st, lib).some(function (x) { return x.id === 'lifeMap'; })) return null;
-    return (nl(d.text).match(/^## Chapter .*$/gm) || []).map(function (l) { return l.replace(/^##\s*/, '').trim(); });
+    return (nl(d.text).match(/^## (?:Chapter |Cap[ií]tulo |第\s*[0-9０-９一二三四五六七八九十]+\s*章|الفصل ).*$/gm) || []).map(function (l) { return l.replace(/^##\s*/, '').trim(); });
   }
 
   /* ------------------------------------------------------------------ symbols suggested from the history
@@ -510,12 +514,16 @@
 
   var Further = {
     recheck: recheck, NOOK_LOCATORS: NOOK_LOCATORS, BATCH_CHARS: BATCH_CHARS, DOCS: DOCS, DOC: DOC, MAKERS: MAKERS, MAKER_WORDS: MAKER_WORDS, EVERY_VOLUME: EVERY_VOLUME, GO: GO, FOLDER: FOLDER, RECORD_FILE: RECORD_FILE,
-    SYMBOLS_MAX: SYMBOLS_MAX, newState: newState, newDoc: newDoc, promptText: promptText, volumeList: volumeList, batches: batches, replies: replies, allReplied: allReplied,
+    SYMBOLS_MAX: SYMBOLS_MAX, newState: newState, newDoc: newDoc, promptText: promptText, volumeList: volumeList, batches: batches, readLocator: readLocator, replies: replies, allReplied: allReplied,
     everyVolumeText: everyVolumeText, joinedCards: joinedCards, libraryMessages: libraryMessages, checkText: checkText, summary: summary, savedSummary: savedSummary, report: report, failed: failed,
     removeFailed: removeFailed, setMaker: setMaker, setReply: setReply, setText: setText, joinCards: joinCards, otherLibrary: otherLibrary, runCheck: runCheck, keepAsItIs: keepAsItIs, removeFailedIn: removeFailedIn,
     hasDoc: hasDoc, present: present, readyForHomes: readyForHomes, edition: edition, checkOf: checkOf, hasAnything: hasAnything, headLines: headLines, fileText: fileText, recordJson: recordJson, restore: restore, folderAddOn: folderAddOn,
     passedQuotes: passedQuotes, chapters: chapters, suggestSymbols: suggestSymbols, symbolsIn: symbolsIn, addSymbol: addSymbol, removeSymbol: removeSymbol, fill: fill
   };
-  if (isNode) module.exports = Further;
-  else root.PresenceFurther = Further;
+  return Further;
+  }
+
+  var api = W.paper.built(build);
+  if (isNode) module.exports = api;
+  else root.PresenceFurther = api;
 })(typeof window !== 'undefined' ? window : this);

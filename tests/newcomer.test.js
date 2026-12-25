@@ -141,7 +141,7 @@ test('5: pasting over the box replaces it; the Console reaches new chats; on the
 // the question for the old chat is gone; each Ask shows its question in its panel, ready to select
 test('6: one copy line for the questions and the Console sizes, and the question is shown when it was not', async () => {
   assert.ok(!/could not be copied here\. (Select it above|It is shown)/.test(UI));
-  assert.equal(UI.split("COPY_FAILED = 'This browser did not let the page copy. Select the text above and copy it yourself.'").length - 1, 1);
+  assert.equal(UI.split("COPY_FAILED = tr('This browser did not let the page copy. Select the text above and copy it yourself.')").length - 1, 1);
   assert.equal((UI.match(/: COPY_FAILED;/g) || []).length, 7, 'the sizes, the ChatGPT block, the Console written elsewhere, Ask and the three copies of Going further');
   const s = await exampleMoving();
   s.ui.goStep('console');

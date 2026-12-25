@@ -320,7 +320,7 @@ test('Open WebUI file: a run of left-out messages is not in the chat; the steps 
   // the walk page's line is the last line, after it
   assert.ok(steps.endsWith('\n' + C.OWUI_TRIED + '\n\n' + require('../src/walk.js').stepsLine('Being') + '\n'), 'said at the end (2026-12-09: tried once by hand)');
   assert.match(steps, /\n- conversations-for-open-webui\.json: 3 chats, one for each conversation\.\n/);
-  assert.match(steps, /\. Open the Data Controls tab\.\n\d+\. Click Import on the Import Chats row, and choose conversations-for-open-webui\.json\./);
+  assert.match(steps, /\. Click Data Controls\.\n\d+\. On the Import Chats line, click Import, and choose conversations-for-open-webui\.json\./);
   assert.match(steps, /It never replaces them\. Importing the same file twice puts every chat in twice\./);
   assert.match(steps, /\nMessages you left out of the Library are not in the imported chats\.\n/);
   assert.match(f.files.find((x) => x.name === 'Being/Read me.txt').data, /\nFor Open WebUI\/ holds what Open WebUI needs, with Steps\.txt saying where each file goes\.\n/);
@@ -435,7 +435,7 @@ test('Moving in: before a Library is made, the step says so; a change to the Lib
 test('new words are in WORDS.md and clean', () => {
   const words = fs.readFileSync(path.join(ROOT, 'WORDS.md'), 'utf8');
   ['Moving in', 'From (YYYY-MM-DD)', 'To (YYYY-MM-DD)', 'This date cannot be read, so it filters nothing.', 'How many of the last messages',
-    '| in a project', '| in a custom GPT', 'No Console yet.', 'The Nook', 'Open WebUI']
+    'in a project', 'in a custom GPT', 'No Console yet.', 'The Nook', 'Open WebUI']
     .forEach((w) => assert.ok(words.includes('\n- ' + w + '\n'), w));
   assert.doesNotMatch(words.replace(OWNERS_WORDS, ''), BANNED);
 });

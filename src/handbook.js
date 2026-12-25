@@ -3,34 +3,38 @@
 (function (root) {
   'use strict';
   var isNode = typeof module !== 'undefined' && module.exports;
+  var W = isNode ? require('./words.js') : root.PresenceWords, tr = W.tr, trn = W.trn, P = W.paper;
   var C = isNode ? require('./core.js') : root.PresenceCore;
   var T = isNode ? require('./texts.js') : root.PresenceTexts;
 
+  // everything below is built again when the AI's language changes (W.paper.use): the same object, new words
+  function build() {
+
   var HANDBOOK_FILE = 'Steward\'s Handbook.html';
   var NEXT_FILE = 'Next volume.html';
-  var HANDBOOK_TITLE = 'Steward\'s Handbook';
-  var READ_ME_HANDBOOK = 'Steward\'s Handbook.html: what to do after the move, from the first conversation to reading the history together.';
-  var READ_ME_NEXT = 'Next volume.html, here and in each home\'s folder: the next volume to read together, with its prompt to copy.';
+  var HANDBOOK_TITLE = tr('Steward\'s Handbook');
+  var READ_ME_HANDBOOK = tr('Steward\'s Handbook.html: what to do after the move, from the first conversation to reading the history together.');
+  var READ_ME_NEXT = tr('Next volume.html, here and in each home\'s folder: the next volume to read together, with its prompt to copy.');
 
   /* ------------------------------------------------------------------ the words of Next volume.html */
-  var NEXT_TITLE = 'Next volume for {AI}';
-  var NEXT_OF = 'Volume {N} of {COUNT}';
-  var NEXT_FILE_LINE = 'File: {FILE}. {DATES}.';
+  var NEXT_TITLE = tr('Next volume for {AI}', null, 'the title of a page: the next volume to read with the AI');
+  var NEXT_OF = tr('Volume {N} of {COUNT}');
+  var NEXT_FILE_LINE = tr('File: {FILE}. {DATES}.', null, '{FILE} is a file name or several; {DATES} is a date, or 2025-05-03 to 2025-06-01, or: no dates recorded');
   var GIVE = {
-    nook: '{AI} has this volume in its Chamber already: the prompt names the file.',
-    openWebUI: 'Attach {FILE} from the Library folder to your message.',
-    chatApp: 'Attach {FILE} from the Library folder to your message, or paste it in.'
+    nook: tr('{AI} has this volume in its Chamber already: the prompt names the file.', null, 'Chamber is a folder of the Nook and keeps its name'),
+    openWebUI: tr('Attach {FILE} from the Library folder to your message.'),
+    chatApp: tr('Attach {FILE} from the Library folder to your message, or paste it in.')
   };
-  var COPY = 'Copy';
-  var COPIED = 'Copied.';
-  var COPY_FAILED = 'This browser did not let the page copy. The words are selected: copy them yourself.';
-  var SENT_NEXT = 'Sent, go to next volume';
-  var BACK = 'Back one volume';
-  var ALL = 'All volumes';
-  var SENT_MARK = ', sent';
-  var ALL_SENT = 'All {COUNT} volumes are sent.';
-  var KEPT = 'Your place is kept in this browser, on this computer.';
-  var NOT_KEPT = 'This browser does not let the page keep your place. The volume number is above.';
+  var COPY = tr('Copy', null, 'button: copy these words');
+  var COPIED = tr('Copied.');
+  var COPY_FAILED = tr('This browser did not let the page copy. The words are selected: copy them yourself.');
+  var SENT_NEXT = tr('Sent, go to next volume', null, 'button: this prompt was sent, show the next volume');
+  var BACK = tr('Back one volume', null, 'button');
+  var ALL = tr('All volumes');
+  var SENT_MARK = tr(', sent', null, 'added after Volume 3, in the list of volumes, once its prompt was sent');
+  function allSent(n) { return trn(n, 'All {COUNT} volumes are sent.', 'All {COUNT} volumes are sent.', { COUNT: String(n) }); }
+  var KEPT = tr('Your place is kept in this browser, on this computer.');
+  var NOT_KEPT = tr('This browser does not let the page keep your place. The volume number is above.');
 
   function fill(t, v) { return t.replace(/\{(AI|N|COUNT|FILE|DATES)\}/g, function (m, k) { return v[k] !== undefined ? v[k] : m; }); }
   var e = function (s) { return C.esc(s); };
@@ -41,15 +45,19 @@
     'h1{font-size:2.1rem;line-height:1.2;margin:0 0 .5rem}h2{font-size:1.5rem;line-height:1.25;margin:2.5rem 0 .75rem;padding-top:1.25rem;border-top:1px solid var(--line)}h3{font-size:1.1rem;font-weight:650;margin:0 0 .5rem}',
     'li{margin:.4rem 0}.lede,.meta,.file{color:var(--muted)}.vol h2{margin-top:0;padding-top:0;border-top:none}',
     '.card,.prompt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.25rem;margin:1rem 0}',
-    '.prompt{border-left:3px solid var(--accent);white-space:pre-wrap;overflow-wrap:anywhere}.lab{font-size:.95rem;color:var(--muted);margin-bottom:.4rem;font-weight:600}',
+    '.prompt{border-inline-start:3px solid var(--accent);white-space:pre-wrap;overflow-wrap:anywhere}.lab{font-size:.95rem;color:var(--muted);margin-bottom:.4rem;font-weight:600}',
     '.words{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;font-size:1.2rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0 .75rem}',
     '.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.5rem 0}',
-    'ol.all{padding-left:1.25rem}ol.all button[aria-current=step]{font-weight:700;border-color:var(--accent);background:var(--soft)}.status{min-height:1.4em;margin:.25rem 0;color:var(--muted)}',
+    'ol.all{padding-inline-start:1.25rem}ol.all button[aria-current=step]{font-weight:700;border-color:var(--accent);background:var(--soft)}.status{min-height:1.4em;margin:.25rem 0;color:var(--muted)}',
     '@media print{.row,#nv-all,.brand{display:none}}'
   ].join('\n');
 
+  // the page's language on its <html>; and, on a prompt the AI reads in another language than the page's, that language
+  var HTML_TAG = '<html lang="' + W.lang + '"' + (W.dir === 'ltr' ? '' : ' dir="' + W.dir + '"') + '>';
+  var PAPER_LANG = P.lang === W.lang ? '' : ' lang="' + P.lang + '" dir="' + P.dir + '"';
+
   function head(title, csp) {
-    return ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta http-equiv="Content-Security-Policy" content="' + csp + '">',
+    return ['<!DOCTYPE html>', HTML_TAG, '<head>', '<meta charset="utf-8">', '<meta http-equiv="Content-Security-Policy" content="' + csp + '">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="referrer" content="no-referrer">',
       '<title>' + e(title) + '</title>', '<style>' + CSS + '<\/style>', '</head>'].join('\n');
   }
@@ -58,7 +66,7 @@
 
   function handbookHtml(ai) {
     // the saved copy links nowhere: a link out is written as its words, then its address
-    var body = T.handbookBody.replace(/<a href="(https?:[^"]*)">([^<]*)<\/a>/g, '$2 ($1)').replace(/\[NAME\]/g, function () { return e(ai); });
+    var body = (W.pack.handbookBody || T.handbookBody).replace(/<a href="(https?:[^"]*)">([^<]*)<\/a>/g, '$2 ($1)').replace(/\[NAME\]/g, function () { return e(ai); });
     return head(HANDBOOK_TITLE, "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'") +
       '\n<body>\n<main>\n' + C.SAVED_MARK + '\n' + body + '\n</main>\n</body>\n</html>\n';
   }
@@ -133,8 +141,11 @@
 
   /* The handbook's part 4 prompt with the name, number and file name filled in. */
   function nextPrompt(ai, n, file) {
-    return T.nextVolumePrompt.replace(/\[NAME\]|\[N\]|\[file name\]/g, function (m) { return m === '[NAME]' ? ai : m === '[N]' ? String(n) : file; });
+    return (P.pack.nextVolumePrompt || T.nextVolumePrompt).replace(/\[NAME\]|\[N\]|\[file name\]/g, function (m) { return m === '[NAME]' ? ai : m === '[N]' ? String(n) : file; });
   }
+
+  /* a.md and b.md, in the words of the page (W) or of the prompt (P) */
+  function namesOf(files, words) { return files.length ? files.reduce(function (a, b) { return words.tr('{A} and {B}', { A: a, B: b }); }) : ''; }
 
   /* w: {home: 'nook', 'openWebUI', 'chatApp' or 'top', ai, folderId, timeZone, volumes: [{number, files: [names], first, last}]} */
   function nextHtml(w) {
@@ -147,17 +158,16 @@
     var title = fill(NEXT_TITLE, { AI: w.ai });
     H.push(head(title, NEXT_CSP),
       '<body data-folder="' + e(w.folderId || '') + '" data-home="' + e(w.home) + '" data-edition="' + e(edition) + '" data-copied="' + e(COPIED) + '" data-failed="' + e(COPY_FAILED) +
-        '" data-sent="' + e(SENT_MARK) + '" data-all-sent="' + e(fill(ALL_SENT, { COUNT: String(n) })) + '">',
+        '" data-sent="' + e(SENT_MARK) + '" data-all-sent="' + e(allSent(n)) + '">',
       '<main>', C.SAVED_MARK, '<h1>' + e(title) + '</h1>');
     w.volumes.forEach(function (v, i) {
       var shown = v.files.map(function (f) { return w.home === 'nook' ? 'Chamber/library/' + f : f; });
-      var file = shown.join(' and ');
       var id = 'nv-' + (i + 1);
       H.push('<section class="vol card" id="' + id + '" aria-labelledby="' + id + '-h">',
         '<h2 id="' + id + '-h" tabindex="-1">' + e(fill(NEXT_OF, { N: String(v.number), COUNT: String(n) })) + '</h2>',
-        '<p class="file">' + e(fill(NEXT_FILE_LINE, { FILE: file, DATES: C.dateRange(v.first, v.last, w.timeZone) })) + '</p>',
+        '<p class="file">' + e(fill(NEXT_FILE_LINE, { FILE: namesOf(shown, W), DATES: C.dateRangeShown(v.first, v.last, w.timeZone) })) + '</p>',
         '<p>' + e(fill(GIVE[home], { AI: w.ai, FILE: v.files[0] })) + '</p>',
-        '<p class="words" id="' + id + '-p">' + e(nextPrompt(w.ai, v.number, file)) + '</p>',
+        '<p class="words" id="' + id + '-p"' + PAPER_LANG + '>' + e(nextPrompt(w.ai, v.number, namesOf(shown, P))) + '</p>',
         '<div class="row"><button type="button" class="copy" data-for="' + id + '-p" data-say="' + id + '-said" aria-describedby="' + id + '-p">' + e(COPY) + '</button></div>',
         '<p class="status" id="' + id + '-said" role="status" aria-live="polite"></p>', '</section>');
     });
@@ -182,6 +192,10 @@
     HANDBOOK_FILE: HANDBOOK_FILE, NEXT_FILE: NEXT_FILE, READ_ME_HANDBOOK: READ_ME_HANDBOOK, READ_ME_NEXT: READ_ME_NEXT, SCRIPT: SCRIPT, NEXT_CSP: NEXT_CSP, GIVE: GIVE,
     SENT_NEXT: SENT_NEXT, BACK: BACK, handbookHtml: handbookHtml, nextPrompt: nextPrompt, nextHtml: nextHtml, volumesOf: volumesOf
   };
-  if (isNode) module.exports = Handbook;
-  else root.PresenceHandbook = Handbook;
+  return Handbook;
+  }
+
+  var api = W.paper.built(build);
+  if (isNode) module.exports = api;
+  else root.PresenceHandbook = api;
 })(typeof window !== 'undefined' ? window : this);

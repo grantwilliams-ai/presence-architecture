@@ -89,7 +89,7 @@ test('the step path on small screens: one line with All steps, a name and a stat
   // wider screens: the line is not shown and the list is as before; under 600 pixels the list shows only when open
   assert.match(CSS, /\.steps-list \{ display: contents; \}\n\.steps-now \{ display: none; \}\n@media \(max-width: 600px\) \{/);
   assert.match(CSS, /\.steps-list \{ display: none; \}\n  \.steps\.open \.steps-list \{ display: flex;/);
-  assert.ok(UI.includes("var STEP_OF = 'Step {N} of 4: {NAME}';"));
+  assert.ok(UI.includes("var STEP_OF = tr('Step {N} of 4: {NAME}');"));
 });
 
 test('the line names the step on screen: its number of four, or the name alone for Going further and Other things to save', () => {

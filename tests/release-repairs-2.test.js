@@ -417,7 +417,7 @@ test('browser spelling help is off for the Passport answers and the Console edit
 /* ------------------------------------------------------------------ 16. The MIT notice, and the record's format number */
 
 test('the tool and the Guide carry the full MIT notice right after their first comment line, which stays as decided', () => {
-  const LINE2 = '<!-- Presence Architecture Kit 2.1.2. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->';
+  const LINE2 = '<!-- Presence Architecture Kit 2.2.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->';
   for (const f of ['src/page.html', 'src/guide.html']) {
     const L = fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n');
     assert.equal(L[1], LINE2, f);
@@ -436,7 +436,7 @@ test('kit-record.json has recordFormat 1; an older record without it opens; a hi
   const f = await s.ui.saveFolder();
   const rec = JSON.parse(text(f, 'kit-record.json'));
   assert.equal(rec.recordFormat, 1);
-  assert.equal(rec.version, '2.1.2');
+  assert.equal(rec.version, '2.2.0');
   const zipWith = async (r) => {
     const files = f.files.map((x) => x.name === f.folder + '/kit-record.json' ? { name: x.name, data: JSON.stringify(r) } : x);
     return new File([await C.makeZip(files)], f.zipName);

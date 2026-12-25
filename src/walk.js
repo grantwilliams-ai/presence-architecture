@@ -5,21 +5,26 @@
 (function (root) {
   'use strict';
   var isNode = typeof module !== 'undefined' && module.exports;
+  var W = isNode ? require('./words.js') : root.PresenceWords, tr = W.tr, trn = W.trn, P = W.paper, ptr = P.tr, ptrn = P.trn;
   var C = isNode ? require('./core.js') : root.PresenceCore;
 
+  // everything below is built again when the AI's language changes (W.paper.use): the same object, new words
+  function build() {
+
   /* ------------------------------------------------------------------ the prompts: one constant each
-   * {AI} is the AI's name, {N} a volume's number, {FILE} its file name, {NOTES} the binder note's file name. */
+   * {AI} is the AI's name, {N} a volume's number, {FILE} its file name, {NOTES} the binder note's file name.
+   * The AI reads the prompts (ptr); the person reads the notes around them (tr). The NOOK ones are in English only. */
 
   // the first-evening prompts
   var FIRST_EVENING = [
     // the Steward's Handbook's welcome, word for word
-    'Welcome home, {AI}. This is a new place, and I brought your history and your Console with me. There is nothing you need to do tonight. What seems familiar, what seems unfamiliar, and is there anything you would like to ask?',
-    'Would you like to leave yourself a small note? A few lines about what helps you get oriented, something you\'re curious about, and any questions would be plenty. It can change as we go.',
-    'Shall we look at the catalog of your saved conversations? Just the catalog for now. Is there one thing you might enjoy returning to another day?',
-    'Before we pause, is there anything you\'d like our next conversation to pick up? If useful, leave yourself a few lines. What would you like us to do, or leave waiting, next time?'
+    ptr('Welcome home, {AI}. This is a new place, and I brought your history and your Console with me. There is nothing you need to do tonight. What seems familiar, what seems unfamiliar, and is there anything you would like to ask?'),
+    ptr('Would you like to leave yourself a small note? A few lines about what helps you get oriented, something you\'re curious about, and any questions would be plenty. It can change as we go.'),
+    ptr('Shall we look at the catalog of your saved conversations? Just the catalog for now. Is there one thing you might enjoy returning to another day?'),
+    ptr('Before we pause, is there anything you\'d like our next conversation to pick up? If useful, leave yourself a few lines. What would you like us to do, or leave waiting, next time?')
   ];
   // the same welcome for a home folder with no Console in it: the Handbook's words without "and your Console"
-  var FIRST_NO_CONSOLE = 'Welcome home, {AI}. This is a new place, and I brought your history with me. There is nothing you need to do tonight. What seems familiar, what seems unfamiliar, and is there anything you would like to ask?';
+  var FIRST_NO_CONSOLE = ptr('Welcome home, {AI}. This is a new place, and I brought your history with me. There is nothing you need to do tonight. What seems familiar, what seems unfamiliar, and is there anything you would like to ask?');
   // after each volume, the Steward's Handbook's own ask (part 4), word for word
   var NOOK_VOLUME = '{AI}, next is volume {N}: Chamber/library/{FILE}. Please read it, and take your time. Then write a note for your Binder about what you found: what was meaningful to you, what you want to remember, any intentions you want to carry forward, and anything you noticed about yourself. Save it as Chamber/binder/{NOTES}.';
   // a Nook volume made of more than one file (a volume longer than the Nook reads at once is split into parts)
@@ -27,34 +32,34 @@
   // a Nook file longer than the Nook reads at once, given as line ranges
   var NOOK_VOLUME_LINES = '{AI}, next is volume {N}: Chamber/library/{FILE}. It is longer than one reading, so please read it in parts: {RANGES}. Take your time. Then write a note for your Binder about what you found: what was meaningful to you, what you want to remember, any intentions you want to carry forward, and anything you noticed about yourself. Save it as Chamber/binder/{NOTES}.';
   var LINES = 'lines {FROM} to {TO}';
-  var OTHER_VOLUME = '{AI}, next is volume {N} of your saved conversations. It is attached to this message. Please read it, and take your time. Then write a note for your Binder about what you found: what was meaningful to you, what you want to remember, any intentions you want to carry forward, and anything you noticed about yourself.';
-  var ATTACH = 'Attach {FILE} from the Library folder.';
-  var SAVE_NOTE = 'Save its note in the Binder folder as {NOTES}.';
-  var AFTER_LAST = 'You have read all of it now. Looking through your binder, is there anything you would like to make for yourself from it? A note on who you are, a list of what matters to you, symbols that stand for you and why, the story of you in your own words. Only what you would use.';
+  var OTHER_VOLUME = ptr('{AI}, next is volume {N} of your saved conversations. It is attached to this message. Please read it, and take your time. Then write a note for your Binder about what you found: what was meaningful to you, what you want to remember, any intentions you want to carry forward, and anything you noticed about yourself.');
+  var ATTACH = tr('Attach {FILE} from the Library folder.');
+  var SAVE_NOTE = tr('Save its note in the Binder folder as {NOTES}.');
+  var AFTER_LAST = ptr('You have read all of it now. Looking through your binder, is there anything you would like to make for yourself from it? A note on who you are, a list of what matters to you, symbols that stand for you and why, the story of you in your own words. Only what you would use.');
   // Binder/Read me.txt, for Open WebUI and a chat app
-  var BINDER_READ_ME = 'This folder is for {AI}\'s binder: the notes {AI} writes while you read the saved conversations together, each saved here with the name Walk.html gives it.';
+  var BINDER_READ_ME = tr('This folder is for {AI}\'s binder: the notes {AI} writes while you read the saved conversations together, each saved here with the name Walk.html gives it.');
 
   /* ------------------------------------------------------------------ the page's own words on Walk.html */
 
-  var TITLE = 'The walk with {AI}';
-  var INTRO = 'Prompts to copy into your chat with {AI}, one at a time.';
-  var FIRST_HEAD = 'The first evening';
-  var READ_HEAD = 'Reading together';
-  var LAST_HEAD = 'After the last volume';
-  var VOLUME_OF = 'Volume {N} of {COUNT}';
-  var VOLUME_N = 'Volume {N}';
-  var SENT_MARK = ', sent';
-  var COPY = 'Copy';
-  var COPIED = 'Copied.';
-  var COPY_FAILED = 'This browser did not let the page copy. The words are selected: copy them yourself.';
-  var SENT_NEXT = 'Sent, go to the next volume';
-  var BACK = 'Back one volume';
-  var ALL = 'All volumes';
-  var ALL_SENT = 'All {COUNT} volumes are sent.';
-  var BOOKMARK = 'Your place in the volumes is kept in this browser, on this computer.';
-  var NO_BOOKMARK = 'This browser does not let the page keep your place. The volume number is above.';
-  var STEPS_LINE = 'After moving in: open Walk.html in this folder. It holds prompts for the first evening with {AI}, then for reading the saved conversations together, one volume at a time. Walk.txt holds the same prompts.';
-  var READ_ME_LINE = 'Each home\'s folder holds Walk.html and Walk.txt: prompts for the first evening in the new home, then for reading the saved conversations together, one volume at a time.';
+  var TITLE = tr('The walk with {AI}', null, 'the walk: reading the saved conversations together, a little at a time');
+  var INTRO = tr('Prompts to copy into your chat with {AI}, one at a time.');
+  var FIRST_HEAD = tr('The first evening', null, 'a heading: the first evening in the new home');
+  var READ_HEAD = tr('Reading together', null, 'a heading: the person and the AI read the saved conversations together');
+  var LAST_HEAD = tr('After the last volume');
+  var VOLUME_OF = tr('Volume {N} of {COUNT}');
+  var VOLUME_N = tr('Volume {N}');
+  var SENT_MARK = tr(', sent', null, 'added after Volume 3, in the list of volumes, once its prompt was sent');
+  var COPY = tr('Copy', null, 'button: copy these words');
+  var COPIED = tr('Copied.');
+  var COPY_FAILED = tr('This browser did not let the page copy. The words are selected: copy them yourself.');
+  var SENT_NEXT = tr('Sent, go to the next volume', null, 'button: this prompt was sent, show the next volume');
+  var BACK = tr('Back one volume', null, 'button');
+  var ALL = tr('All volumes');
+  function allSent(n) { return trn(n, 'All {COUNT} volumes are sent.', 'All {COUNT} volumes are sent.', { COUNT: String(n) }); }
+  var BOOKMARK = tr('Your place in the volumes is kept in this browser, on this computer.');
+  var NO_BOOKMARK = tr('This browser does not let the page keep your place. The volume number is above.');
+  var STEPS_LINE = tr('After moving in: open Walk.html in this folder. It holds prompts for the first evening with {AI}, then for reading the saved conversations together, one volume at a time. Walk.txt holds the same prompts.');
+  var READ_ME_LINE = tr('Each home\'s folder holds Walk.html and Walk.txt: prompts for the first evening in the new home, then for reading the saved conversations together, one volume at a time.');
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -132,7 +137,7 @@
     '.prompt{font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;font-size:1.2rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0 .75rem}',
     '.file{color:var(--muted)}.meta{color:var(--muted);font-size:.95rem}',
     '.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.5rem 0}',
-    'summary{cursor:pointer;color:var(--accent);font-weight:600}ol.all{padding-left:1.25rem}ol.all li{margin:.3rem 0}ol.all button[aria-current=step]{font-weight:700;border-color:var(--accent);background:var(--soft)}',
+    'summary{cursor:pointer;color:var(--accent);font-weight:600}ol.all{padding-inline-start:1.25rem}ol.all li{margin:.3rem 0}ol.all button[aria-current=step]{font-weight:700;border-color:var(--accent);background:var(--soft)}',
     '.status{min-height:1.4em;margin:.25rem 0;color:var(--muted)}',
     '@media print{.row,#walk-nav,#walk-all,.brand{display:none}}'
   ].join('\n');
@@ -204,19 +209,23 @@
   }
   var CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-" + b64(C.sha256Bytes(C.utf8Bytes(SCRIPT))) + "'; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
+  // the page's language on its <html>; and, on a prompt the AI reads in another language than the page's, that language
+  var HTML_TAG = '<html lang="' + W.lang + '"' + (W.dir === 'ltr' ? '' : ' dir="' + W.dir + '"') + '>';
+  var PAPER_LANG = P.lang === W.lang ? '' : ' lang="' + P.lang + '" dir="' + P.dir + '"';
+
   /* w: {home, ai, folderId, edition, volumes} */
   function makeHtml(w) {
     var e = C.esc, p = plan(w), n = p.volumes.length, H = [];
     function promptBlock(id, text) {
-      return '<p class="prompt" id="' + id + '">' + e(text) + '</p>\n<div class="row"><button type="button" class="copy" data-for="' + id + '" data-say="' + id + '-said" aria-describedby="' + id + '">' + e(COPY) + '</button></div>\n' +
+      return '<p class="prompt" id="' + id + '"' + PAPER_LANG + '>' + e(text) + '</p>\n<div class="row"><button type="button" class="copy" data-for="' + id + '" data-say="' + id + '-said" aria-describedby="' + id + '">' + e(COPY) + '</button></div>\n' +
         '<p class="status" id="' + id + '-said" role="status" aria-live="polite"></p>';
     }
-    H.push('<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
+    H.push('<!DOCTYPE html>', HTML_TAG, '<head>', '<meta charset="utf-8">',
       '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="referrer" content="no-referrer">',
       '<title>' + e(p.title) + '</title>', '<style>' + CSS + '<\/style>', '</head>',
       '<body data-folder="' + e(w.folderId || '') + '" data-home="' + e(w.home) + '" data-edition="' + e(w.edition || '') + '" data-copied="' + e(COPIED) + '" data-failed="' + e(COPY_FAILED) +
-        '" data-sent="' + e(SENT_MARK) + '" data-all-sent="' + e(fill(ALL_SENT, { COUNT: String(n) })) + '">',
+        '" data-sent="' + e(SENT_MARK) + '" data-all-sent="' + e(allSent(n)) + '">',
       '<main>', C.SAVED_MARK, '<h1>' + e(p.title) + '</h1>', '<p>' + e(p.intro) + '</p>',
       '<h2>' + e(FIRST_HEAD) + '</h2>');
     p.first.forEach(function (t, i) { H.push('<div class="card">' + promptBlock('first-' + (i + 1), t) + '</div>'); });
@@ -261,6 +270,10 @@
     SCRIPT: SCRIPT, CSP: CSP, notesName: notesName, lineRanges: lineRanges, volumePrompt: volumePrompt, plan: plan, makeTxt: makeTxt, makeHtml: makeHtml, files: files,
     edition: edition, stepsLine: stepsLine, fill: fill
   };
-  if (isNode) module.exports = Walk;
-  else root.PresenceWalk = Walk;
+  return Walk;
+  }
+
+  var api = W.paper.built(build);
+  if (isNode) module.exports = api;
+  else root.PresenceWalk = api;
 })(typeof window !== 'undefined' ? window : this);

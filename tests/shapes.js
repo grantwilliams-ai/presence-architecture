@@ -52,7 +52,7 @@ function screen(opts) {
       const e = box({ id, 'data-key': k }); elements.set(id, e); return e;
     });
   }
-  const window = { PresenceCore: C, PresenceExample: require('../src/example.js'), PresenceLifeMap: require('../src/lifemap.js'), PresenceConsole: require('../src/console.js'), PresenceFurther: require('../src/further.js'), scrollTo() {}, listeners: {}, addEventListener(n, fn) { this.listeners[n] = fn; }, open() {}, location: { hash: (opts && opts.hash) || '' } };
+  const window = { PresenceWords: require('../src/words.js'), PresenceCore: C, PresenceExample: require('../src/example.js'), PresenceLifeMap: require('../src/lifemap.js'), PresenceConsole: require('../src/console.js'), PresenceFurther: require('../src/further.js'), scrollTo() {}, listeners: {}, addEventListener(n, fn) { this.listeners[n] = fn; }, open() {}, location: { hash: (opts && opts.hash) || '' } };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/ui.js'), 'utf8'),
     { document, window, Blob, File, console, URL, clearTimeout, setTimeout: (fn, ms) => (ms > 1000 ? 0 : setTimeout(fn, ms)) });
   const get = (id) => document.getElementById(id);

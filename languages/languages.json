@@ -1,0 +1,10 @@
+{
+ "about": "The Kit's languages. \"on\": true puts a language in the page. group, groupFrom, point: how numbers are written. gap: what stands between two sentences. comma: what stands between things in a row. See README.md.",
+ "languages": {
+  "es": {"name": "Español", "english": "Spanish", "tag": "es", "dir": "ltr", "group": "\u00a0", "groupFrom": 5, "point": ",", "on": true},
+  "pt": {"name": "Português (Brasil)", "english": "Brazilian Portuguese", "tag": "pt-BR", "dir": "ltr", "group": ".", "point": ",", "on": true},
+  "ja": {"name": "日本語", "english": "Japanese", "tag": "ja", "dir": "ltr", "gap": "", "comma": "、", "on": true},
+  "zh": {"name": "简体中文", "english": "Simplified Chinese", "tag": "zh-Hans", "dir": "ltr", "gap": "", "comma": "、", "on": true},
+  "ar": {"name": "العربية", "english": "Modern Standard Arabic", "tag": "ar", "dir": "rtl", "comma": "، ", "on": true}
+ }
+}

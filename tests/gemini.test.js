@@ -110,3 +110,33 @@ test('a saved folder made from two downloads opens again with its ticks, its Gem
   assert.equal(t.S.loaded.gemini.replies, 9);
   for (let i = 0; i < 2; i++) assert.deepEqual(Buffer.from(await t.S.loaded.given[i].blob.arrayBuffer()), Buffer.from(await s.S.loaded.given[i].blob.arrayBuffer()));
 });
+
+/* Google writes the page in the language of the person's account. The same made-up records in each: a prompt with a reply
+   and a file, a prompt made with a Gem, one made with a notebook, and a record that is no prompt. */
+const LINK = '<b>x</b><br>\u2003<a href="https://gemini.google.com/app/0123456789abcdef">x</a><br>';
+const BY_LANGUAGE = {
+  es: ['Aplicaciones de Gemini', 'Hiciste la petición', 'Adjuntaste 1 archivo.', ['En este chat se ha usado ', '.', 'Gestiona tus Gems'], ['En esta conversación se ha usado ', '.', 'Gestiona tus cuadernos'], 'Se ha utilizado Aplicaciones de Gemini', ['3 sept 2026, 21:05:09 EST', '3 ene 2026, 9:05:09 EST']],
+  pt: ['Gemini Apps', 'Prompted', 'Attached 1 file.', ['', ' was used in this chat.', 'Manage your Gems.'], ['', ' was used in this chat.', 'Manage your Notebooks.'], 'Used Gemini Apps', ['3 de set. de 2026, 21:05:09 EST', '3 de jan. de 2026, 9:05:09 EST']],
+  ja: ['Gemini アプリ', '送信したメッセージ:', '添付ファイル 1 件', ['', ' がこのチャットで使用されました。', 'Gem を管理する。'], ['', ' がこのチャットで使用されました。', 'ノートブックを管理してください。'], '使用: Gemini アプリ', ['2026/09/03 21:05:09 EST', '2026/01/03 9:05:09 EST']],
+  zh: ['Gemini Apps', 'Prompted', 'Attached 1 file.', ['', ' was used in this chat.', 'Manage your Gems.'], ['', ' was used in this chat.', 'Manage your Notebooks.'], 'Used Gemini Apps', ['2026年9月3日 21:05:09 EST', '2026年1月3日 9:05:09 EST']],
+  ar: ['تطبيقات Gemini', 'الطلب:', 'ملف واحد مرفق', ['تم استخدام ', ' في هذه المحادثة.', 'إدارة Gems'], ['تم استخدام &quot;', '&quot; في هذه المحادثة.', 'إدارة دفاتر الملاحظات'], 'مستعمَلة تطبيقات Gemini', ['03\u200f/09\u200f/2026، 9:05:09 م EST', '03\u200f/01\u200f/2026، 9:05:09 ص EST']],
+  other: ['Gemini Apps', 'Un mot de Google', 'Attached 1 file.', ['', ' was used in this chat.', 'Manage your Gems.'], ['', ' was used in this chat.', 'Manage your Notebooks.'], 'Used Gemini Apps', ['Sep 3, 2026, 9:05:09\u202fPM EST', 'Jan 3, 2026, 9:05:09\u202fAM EST']]
+};
+test('a Gemini page in each language Google writes it in is read as the English one is', async () => {
+  for (const [code, [heading, asked, attached, gem, notebook, used, [late, early]]] of Object.entries(BY_LANGUAGE)) {
+    const cell = (body, right) => HEAD.replace('Gemini Apps', heading) + body + TAIL.replace('text-right">', 'text-right">' + (right || ''));
+    const made = (w, kind) => w[0] + 'PRACTICE Name' + w[1] + '\u00a0<a href="https://gemini.google.com/' + kind + '/x">' + w[2] + '</a>';
+    const html = '<html><body>' + [
+      cell(asked + '\u00a0PRACTICE one<br>' + attached + '<br>-\u00a0<a href="plan-0123456789abcdef.pdf">plan.pdf</a><br>' + late + '<br><p>PRACTICE reply</p>', LINK),
+      cell(asked + '\u00a0PRACTICE two<br>' + made(gem, 'gems') + '<br>' + early + '<br><p>PRACTICE second</p>', LINK),
+      cell(asked + '\u00a0PRACTICE three<br>' + made(notebook, 'notebooks') + '<br>' + early + '<br>', LINK),
+      cell(used + '<br>' + late + '<br>')].join('') + '</body></html>';
+    const L = await C.loadExport([new File([html], 'x.html')]), g = L.gemini;
+    assert.deepEqual([g.prompts, g.replies, g.activity, g.unread], [3, 2, 1, 0], code);
+    assert.deepEqual(L.conversations.map((c) => c.group && c.group.kind + ' ' + c.group.name).sort(), ['gem PRACTICE Name', 'notebook PRACTICE Name', null].sort(), code);
+    assert.deepEqual(L.conversations.map((c) => c.created).sort(), [1767449109, 1767449109, 1788487509], code);
+    const w = words(L);
+    assert.ok(w.includes('attached file') && !w.includes(attached), code);
+    if (code !== 'pt' && code !== 'zh') assert.ok(!w.includes(asked), code + ': Google\'s own words are not the person\'s');
+  }
+});

@@ -7,6 +7,7 @@
  * the export by message and range, never from the clerk's reply. */
 (function (root) {
   'use strict';
+  var W = typeof module !== 'undefined' && module.exports ? require('./words.js') : root.PresenceWords, tr = W.tr, trn = W.trn;
   var C = typeof module !== 'undefined' && module.exports ? require('./core.js') : root.PresenceCore;
 
   /* ------------------------------------------------------------------ settings: each is a one-place change */
@@ -417,13 +418,14 @@
   }
   function cutsFor(ctx, key) { return (ctx.opts.cuts && ctx.opts.cuts[key]) || { leftOut: {}, parts: [] }; }
 
-  /* Where a message stands: kept, or the kind of left-out thing it is. */
+  /* Where a message stands: kept, or the kind of left-out thing it is. The words here and in rangeStanding are phrases the
+     Console (console.js: fromRange, check) puts inside its own sentences. */
   function messageStanding(ctx, key, node) {
     var conv = ctx.convByKey[key], m = conv.nodes[node].msg;
-    if (!ctx.chosen[key]) return 'a conversation not in the Library';
-    if (!keptSet(ctx, key)[node]) return m.role === 'assistant' ? 'another version of a reply' : 'another version of a message';
-    if (m.kind !== 'speech') return m.kind === 'thinking' ? 'thinking' : m.kind === 'tool' ? 'tool traffic' : 'a hidden message';
-    if (cutsFor(ctx, key).leftOut[node]) return 'a message you left out';
+    if (!ctx.chosen[key]) return tr('a conversation not in the Library', null, 'where a passage stands, inside a sentence');
+    if (!keptSet(ctx, key)[node]) return m.role === 'assistant' ? tr('another version of a reply', null, 'where a passage stands, inside a sentence') : tr('another version of a message', null, 'where a passage stands, inside a sentence');
+    if (m.kind !== 'speech') return m.kind === 'thinking' ? tr('thinking', null, 'where a passage stands, inside a sentence: the thinking an AI writes before its reply') : m.kind === 'tool' ? tr('tool traffic', null, 'where a passage stands, inside a sentence: what passed between the AI and a tool') : tr('a hidden message', null, 'where a passage stands, inside a sentence');
+    if (cutsFor(ctx, key).leftOut[node]) return tr('a message you left out', null, 'where a passage stands, inside a sentence');
     return null;
   }
 
@@ -569,10 +571,10 @@
     var segs = keptSegments(ctx, key, node);
     for (var i = 0; i < segs.length; i++) if (segs[i].part === part && segs[i].start <= start && end <= segs[i].end) return null;
     var cuts = (cutsFor(ctx, key).parts || []).filter(function (p) { return p.node === node && p.part === part && p.start < end && start < p.end; });
-    if (cuts.length) return 'a part you cut';
+    if (cuts.length) return tr('a part you cut', null, 'where a passage stands, inside a sentence');
     var m = ctx.convByKey[key].nodes[node].msg;
-    if (m.parts[part] && m.parts[part].embedded) return 'an Open WebUI reasoning or tool block';
-    return 'a part not kept';
+    if (m.parts[part] && m.parts[part].embedded) return tr('an Open WebUI reasoning or tool block', null, 'where a passage stands, inside a sentence');
+    return tr('a part not kept', null, 'where a passage stands, inside a sentence');
   }
 
   /* Every text part in the export, joined once, for looking a passage up anywhere. */

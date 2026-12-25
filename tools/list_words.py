@@ -10,6 +10,7 @@ import html.parser
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -136,7 +137,22 @@ def dedupe(seq):
     return out
 
 
+def notes():
+    """What tr('...', null, 'a note') tells a translator: not words of the page."""
+    found = json.loads(subprocess.run(["node", os.path.join(HERE, "tools", "words.js"), "--json"], capture_output=True, text=True, check=True).stdout)
+    told = set()
+    for x in found:
+        n = x.get("note") or ""
+        told |= {n} | {t.strip() for t in re.split(r"\{(?:[A-Z][A-Z ]*[A-Z]|[A-Z])\}|\n", n)}
+    return told - {w for x in found for w in (x.get("en"), x.get("one"), x.get("many"))}
+
+
 def groups():
+    told = notes()
+    return [(g, [w for w in words if w not in told]) for g, words in all_groups()]
+
+
+def all_groups():
     ex = read("example.js")
     ex_words = [w for w in js_words(ex) if w not in ("made-up-model",)]
     return [

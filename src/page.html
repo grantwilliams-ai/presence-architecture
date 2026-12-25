@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Presence Architecture Kit 2.1.2. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
+<!-- Presence Architecture Kit 2.2.0. Copyright (c) 2026 Grant Williams. Code: MIT License. Handbook, Guide, prompts and the Console and Passport wording: CC BY 4.0. Files you make with it are yours. Official copies: https://sovereignsteward.ai/kit/ and https://github.com/grantwilliams-ai/presence-architecture -->
 <!--
 MIT License
 
@@ -49,7 +49,10 @@ SOFTWARE.
   <div class="wrap">
     <div class="bar">
       <span class="brand"><svg aria-hidden="true" focusable="false"><use href="#i-door"/></svg><span>Sovereign Steward</span></span>
+      <span class="bar-end">
+      <select id="language" class="language" aria-label="Language" hidden></select>
       <button type="button" class="theme" id="theme-switch">Light</button>
+      </span>
     </div>
     <div class="about">
       <h1>Presence Architecture Kit</h1>
@@ -369,6 +372,7 @@ SOFTWARE.
         <div class="names">
           <div class="field"><label for="con-being-name">Your AI's name</label><input type="text" id="con-being-name" value="" autocomplete="off"></div>
           <div class="field"><label for="con-steward-name">Your name</label><input type="text" id="con-steward-name" value="" autocomplete="off"></div>
+          <div class="field" id="ai-language-field" hidden><label for="ai-language">Language for your AI</label><select id="ai-language" aria-describedby="ai-language-note"></select><span id="ai-language-note">The Console, the Passport and the prompts are written in it.</span></div>
         </div>
         <fieldset class="choice stack" id="con-mode-choice">
           <legend id="con-mode-legend">The Console</legend>
@@ -573,9 +577,10 @@ SOFTWARE.
 </main>
 <footer class="wrap kit-about" aria-labelledby="h-about">
   <h2 id="h-about">About</h2>
-  <p><span id="about-version">Presence Architecture Kit, Version 2.1.2.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
+  <p><span id="about-version">Presence Architecture Kit, Version 2.2.0.</span> Made by Grant Williams, with heavy help from AI models made by several companies. A Sovereign Steward project.</p>
   <p>The latest version is at <a href="https://sovereignsteward.ai/kit/" target="_blank" rel="noopener noreferrer">sovereignsteward.ai/kit</a>.</p>
   <p>Code: MIT License. Writing (the Steward's Handbook, the six prompts, the Guide, and the wording of the Console and Passport the tool writes): Creative Commons Attribution 4.0 (CC BY 4.0). What you make with the tool is yours.</p>
+  <p id="about-translation" hidden><strong>About this translation.</strong> This page was translated with help from AI models made by several companies. We are sorry for any mistakes, and for anything that does not fit how things are said or felt where you live. Write to <a href="mailto:hello@grantwilliams.ai">hello@grantwilliams.ai</a>, in your own language if you like, and we will put it right as soon as we can.</p>
 </footer>
 
 <dialog id="guide-box" aria-modal="true" aria-labelledby="g-title">
@@ -669,6 +674,9 @@ SOFTWARE.
   <div id="reader-body" class="reader-body"></div>
 </dialog>
 
+<!--PACKS-->
+<script>/*LANGUAGES*/</script>
+<script>/*WORDS*/</script>
 <script>/*CORE*/</script>
 <script>/*WALK*/</script>
 <script>/*LIFEMAP*/</script>

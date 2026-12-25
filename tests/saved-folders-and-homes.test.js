@@ -862,17 +862,17 @@ test('D18: the dates of the saved conversations in every home; the Nook\'s recor
   assert.ok(short.length <= 1500 && !short.includes('Your saved history'));
 });
 
-test('the Open WebUI steps as tried by hand in 0.12.5 (2026-12-09)', () => {
+test('the Open WebUI steps as tried by hand in 0.14.3 (2026-12-25)', () => {
   const t = C.stepsText('openWebUI', { console: true, chats: true, chatCount: 2 }, 'Wren');
-  for (const w of ['If a box called What\'s New appears, click "Okay, Let\'s Go!".', 'Click your name or the round picture at the bottom left.',
-    'Close the Settings window: click Back at its top left.', 'Click Workspace. It opens on Models.', 'Click Create at the top right.',
-    'In Base Model (From), choose the model you want to answer. Do not choose one with "embed" in its name.',
+  for (const w of ['If a box called What\'s New appears, click "Okay, Let\'s Go!".', 'Click the round picture at the bottom left.',
+    'Click Back at the top left.', 'Click Workspace. It opens on Models.', 'Click the + at the top right.', 'Where it says Model Name, type: Wren',
+    'Click Select a base model, and choose the model you want to answer. Do not choose one with "embed" in its name.',
     'Click in the box under System Prompt, not the Description box above it, and paste.', 'Click Save & Create at the bottom right.',
-    'Click New Chat at the top left.', 'click the model name on the right, and choose Wren.',
+    'Click New Chat.', 'click the model name, and choose Wren.', 'click Set as default at the bottom of the list', 'Turn on Preload files, so Wren reads a file', 'Leave Memory and Chat History on',
     'Typing in an imported chat continues it with the model that chat shows, not Wren.'])
     assert.ok(t.includes(w), w);
   assert.ok(!/Click \+ to make|documentation, read on/.test(t));
   const nums = t.split('\n').filter((l) => /^\d+\. /.test(l)).map((l) => parseInt(l, 10));
   assert.deepEqual(nums, nums.map((_, i) => i + 1));
-  assert.equal(nums.length, 16);
+  assert.equal(nums.length, 19);
 });

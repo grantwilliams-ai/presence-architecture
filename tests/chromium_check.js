@@ -1050,6 +1050,8 @@ async function main() {
       check(`keyboard ${sch}: Tab reaches The AI's name on The Console`, t.ok, t.passed.map((x) => x.id).join(' '));
       await typeText('Sol');
       await key('Tab'); await typeText('Ann');
+      await key('Tab');
+      check(`keyboard ${sch}: Tab goes to the language for the AI`, await ev('document.activeElement.id === "ai-language"'), await ev('document.activeElement.id'));
       // the Console's own choice comes first: Make a Console here, chosen; then the question
       await key('Tab');
       check(`keyboard ${sch}: Tab goes to the Console's choice, at Make a Console here`, (await ev('document.activeElement.name === "con-mode" && document.activeElement.value === "make" && document.activeElement.checked')), (await focusInfo()).name);

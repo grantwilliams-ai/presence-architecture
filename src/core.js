@@ -4,12 +4,13 @@
  */
 (function (root) {
   'use strict';
+  var W = typeof module !== 'undefined' && module.exports ? require('./words.js') : root.PresenceWords, tr = W.tr, trn = W.trn;
 
-  var VERSION = '2.1.2';
+  var VERSION = '2.2.0';
   var LARGE_EXPORT_BYTES = 300 * 1024 * 1024;
   // the format of kit-record.json, apart from the tool's version: a later tool can tell records apart
   var RECORD_FORMAT = 1;
-  var MSG_NEWER_RECORD = 'This saved folder was made by a newer version of this page';
+  var MSG_NEWER_RECORD = tr('This saved folder was made by a newer version of this page');
   var VOLUME_SIZES = [10000, 20000, 30000];
 
   function ReadError(message) {
@@ -18,17 +19,21 @@
     e.plain = true;
     return e;
   }
-  var MSG_UNKNOWN = 'This file could not be read as a ChatGPT, Claude, Gemini, Grok or Open WebUI export';
-  var MSG_CLAUDE_LINKS = 'This is Claude\'s list of download links, not your chats. Open this file in your web browser, find the entry named "conversations", and click its link. Then choose the ZIP it downloads here';
-  var MSG_CLAUDE_PART = 'This is one of the ZIP files Claude sends, but not the one with your chats. Choose the one whose name starts with "conversations"';
-  var MSG_GEMINI_DATES = 'This is a Gemini activity file, but its dates could not be read. This page reads the ones Google writes in English';
-  var MSG_GEMINI_JSON = 'This Gemini download is in the JSON format, which this page does not read. In Google Takeout, choose HTML as the format of My Activity';
-  var MSG_GEMINI_NONE = 'This Google download holds no Gemini chats. In Google Takeout, choose My Activity, and in it Gemini Apps';
-  // said beside a prompt, outside both voices
+  var MSG_UNKNOWN = tr('This file could not be read as a ChatGPT, Claude, Gemini, Grok or Open WebUI export');
+  var MSG_CLAUDE_LINKS = tr('This is Claude\'s list of download links, not your chats. Open this file in your web browser, find the entry named "conversations", and click its link. Then choose the ZIP it downloads here');
+  var MSG_CLAUDE_PART = tr('This is one of the ZIP files Claude sends, but not the one with your chats. Choose the one whose name starts with "conversations"');
+  var MSG_GEMINI_DATES = tr('This is a Gemini activity file, but its dates could not be read. This page reads the ones Google writes in English, Spanish, Portuguese, Japanese, Chinese and Arabic');
+  var MSG_GEMINI_JSON = tr('This Gemini download is in the JSON format, which this page does not read. In Google Takeout, choose HTML as the format of My Activity');
+  var MSG_GEMINI_NONE = tr('This Google download holds no Gemini chats. In Google Takeout, choose My Activity, and in it Gemini Apps');
+  // said beside a prompt, outside both voices; as the volumes print it (noteShown gives it in the page's language)
   var NO_REPLY = 'No reply found in the files given';
-  var MSG_EMPTY_EXPORT = 'This export holds no conversations';
-  var MSG_DAMAGED_TEXT = 'This file is damaged: some of its letters could not be read';
-  var MSG_TOO_LARGE = 'This file is too large for this browser to read';
+  // the title of a conversation that has none, as the volumes print it (titleShown gives it in the page's language)
+  var NO_TITLE = '(no title)';
+  var MSG_EMPTY_EXPORT = tr('This export holds no conversations');
+  var MSG_DAMAGED_TEXT = tr('This file is damaged: some of its letters could not be read');
+  var MSG_TOO_LARGE = tr('This file is too large for this browser to read');
+  var MSG_ZIP = tr('This ZIP file could not be read');
+  var MSG_NOT_OURS = tr('This file is not a folder saved by this page');
   // no one file inside a ZIP is unpacked past this, whatever it says it holds (more than any browser holds as text)
   var MAX_ENTRY_BYTES = 1024 * 1024 * 1024;
 
@@ -207,7 +212,7 @@
       return await readZipDirectoryAt(blob);
     } catch (e) {
       if (e && e.plain) throw e;
-      throw ReadError('This ZIP file could not be read');
+      throw ReadError(MSG_ZIP);
     }
   }
 
@@ -220,20 +225,20 @@
     for (var i = tail.length - 22; i >= 0; i--) {
       if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 5 && tail[i + 3] === 6) { eocd = i; break; }
     }
-    if (eocd < 0) throw ReadError('This ZIP file could not be read');
+    if (eocd < 0) throw ReadError(MSG_ZIP);
     var count = u16(dv, eocd + 10), cdSize = u32(dv, eocd + 12), cdOffset = u32(dv, eocd + 16);
     if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
       var loc = eocd - 20;
       if (loc >= 0 && u32(dv, loc) === 0x07064b50) {
         var z64off = u64(dv, loc + 8);
-        if (z64off + 56 > size) throw ReadError('This ZIP file could not be read');
+        if (z64off + 56 > size) throw ReadError(MSG_ZIP);
         var z = await blobBytes(blob, z64off, z64off + 56);
         var zdv = new DataView(z.buffer, z.byteOffset, z.byteLength);
-        if (u32(zdv, 0) !== 0x06064b50) throw ReadError('This ZIP file could not be read');
+        if (u32(zdv, 0) !== 0x06064b50) throw ReadError(MSG_ZIP);
         count = u64(zdv, 32); cdSize = u64(zdv, 40); cdOffset = u64(zdv, 48);
       }
     }
-    if (cdOffset + cdSize > size) throw ReadError('This ZIP file could not be read');
+    if (cdOffset + cdSize > size) throw ReadError(MSG_ZIP);
     var cd = await blobBytes(blob, cdOffset, cdOffset + cdSize);
     var cdv = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
     var entries = [], p = 0;
@@ -243,14 +248,14 @@
       var csize = u32(cdv, p + 20), usize = u32(cdv, p + 24);
       var nlen = u16(cdv, p + 28), elen = u16(cdv, p + 30), clen = u16(cdv, p + 32);
       var off = u32(cdv, p + 42);
-      if (p + 46 + nlen + elen + clen > cd.length) throw ReadError('This ZIP file could not be read');
+      if (p + 46 + nlen + elen + clen > cd.length) throw ReadError(MSG_ZIP);
       var name = dec.decode(cd.subarray(p + 46, p + 46 + nlen));
       var ep = p + 46 + nlen, eend = ep + elen;
       while (ep + 4 <= eend) {
         var id = u16(cdv, ep), len = u16(cdv, ep + 2), q = ep + 4, qend = Math.min(q + len, eend);
         if (id === 1) {
           var need = (usize === 0xffffffff) + (csize === 0xffffffff) + (off === 0xffffffff);
-          if (q + need * 8 > qend) throw ReadError('This ZIP file could not be read');
+          if (q + need * 8 > qend) throw ReadError(MSG_ZIP);
           if (usize === 0xffffffff) { usize = u64(cdv, q); q += 8; }
           if (csize === 0xffffffff) { csize = u64(cdv, q); q += 8; }
           if (off === 0xffffffff) { off = u64(cdv, q); q += 8; }
@@ -265,19 +270,19 @@
   }
 
   async function zipEntryBlob(blob, entry) {
-    if (entry.offset + 30 > blob.size) throw ReadError('This ZIP file could not be read');
+    if (entry.offset + 30 > blob.size) throw ReadError(MSG_ZIP);
     var h = await blobBytes(blob, entry.offset, entry.offset + 30);
     var dv = new DataView(h.buffer, h.byteOffset, h.byteLength);
-    if (u32(dv, 0) !== 0x04034b50) throw ReadError('This ZIP file could not be read');
+    if (u32(dv, 0) !== 0x04034b50) throw ReadError(MSG_ZIP);
     var start = entry.offset + 30 + u16(dv, 26) + u16(dv, 28);
-    if (start + entry.compressedSize > blob.size) throw ReadError('This ZIP file could not be read');
+    if (start + entry.compressedSize > blob.size) throw ReadError(MSG_ZIP);
     return blob.slice(start, start + entry.compressedSize);
   }
 
   /* The bytes of one entry. Only that entry is read; the rest of the ZIP is never loaded. */
   async function zipEntryBytes(blob, entry) {
-    if (entry.flags & 1) throw ReadError('This ZIP file is locked with a password');
-    var damaged = function () { return ReadError('This ZIP file is damaged: ' + entry.name + ' does not match the check number stored with it'); };
+    if (entry.flags & 1) throw ReadError(tr('This ZIP file is locked with a password'));
+    var damaged = function () { return ReadError(tr('This ZIP file is damaged: {FILE} does not match the check number stored with it', { FILE: entry.name })); };
     if (entry.size > MAX_ENTRY_BYTES) throw ReadError(MSG_TOO_LARGE);
     var raw = await zipEntryBlob(blob, entry);
     var out;
@@ -288,9 +293,9 @@
         out = await readStream(raw.stream().pipeThrough(new DecompressionStream('deflate-raw')), entry.size, damaged);
       } catch (e) {
         if (e && e.plain) throw e;
-        throw ReadError('This ZIP file could not be read');
+        throw ReadError(MSG_ZIP);
       }
-    } else throw ReadError('This ZIP file uses a kind of packing this page cannot read');
+    } else throw ReadError(tr('This ZIP file uses a kind of packing this page cannot read'));
     // damage inside a ZIP is never read as words: the size and check number stored with each file must match
     if (out.length !== entry.size || crc32(out) !== (entry.crc >>> 0)) throw damaged();
     return out;
@@ -332,7 +337,7 @@
         usize = csize = data.size; body = data;
       }
       if (offset + csize + 30 + nameBytes.length > 0xfffffffe || usize > 0xfffffffe) {
-        throw ReadError('The folder is too large to save as one ZIP file');
+        throw ReadError(tr('The folder is too large to save as one ZIP file'));
       }
       var lh = new Uint8Array(30 + nameBytes.length), l = new DataView(lh.buffer);
       l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint16(6, 0x0800, true);
@@ -348,7 +353,7 @@
       parts.push(lh, body); central.push(ch);
       offset += lh.length + csize;
     }
-    if (files.length > 65534) throw ReadError('The folder has too many files to save as one ZIP file');
+    if (files.length > 65534) throw ReadError(tr('The folder has too many files to save as one ZIP file'));
     var cdSize = 0;
     for (var k = 0; k < central.length; k++) cdSize += central[k].length;
     var end = new Uint8Array(22), e = new DataView(end.buffer);
@@ -414,6 +419,8 @@
 
   function addCount(obj, k, n) { obj[k] = (obj[k] || 0) + (n === undefined ? 1 : n); }
 
+  // before the name of the file, in the label of an attached file's words
+  var ATTACHED = 'attached file ';
   function textPart(text, label, embedded) {
     var p = { type: 'text', text: text };
     if (label) p.label = label;
@@ -579,7 +586,7 @@
     var id = c.conversation_id || c.id || ('conversation-' + (i + 1));
     var conv = {
       key: uniqueKey(seen, id), id: String(id), format: 'chatgpt',
-      title: typeof c.title === 'string' && c.title !== '' ? c.title : '(no title)',
+      title: typeof c.title === 'string' && c.title !== '' ? c.title : NO_TITLE,
       created: num(c.create_time), updated: num(c.update_time),
       defaultModel: c.default_model_slug || null, nodes: {}, current: c.current_node || null,
       nonText: {}, group: chatgptGroup(c)
@@ -667,7 +674,7 @@
     var id = item.id || chat.id || ('chat-' + (i + 1));
     var conv = {
       key: uniqueKey(seen, id), id: String(id), format: 'openwebui',
-      title: (typeof item.title === 'string' && item.title) || (typeof chat.title === 'string' && chat.title) || '(no title)',
+      title: (typeof item.title === 'string' && item.title) || (typeof chat.title === 'string' && chat.title) || NO_TITLE,
       created: num(item.created_at !== undefined && item.created_at !== null ? item.created_at : chat.timestamp), // null too
       updated: num(item.updated_at), defaultModel: Array.isArray(chat.models) && chat.models[0] || null,
       nodes: {}, current: null, nonText: {}, noTree: false,
@@ -788,7 +795,7 @@
 
   function parseClaudeOne(c, i, seen) {
     var id = c.uuid || ('conversation-' + (i + 1));
-    var conv = { key: uniqueKey(seen, id), id: String(id), format: 'claude', title: blank(c.name) ? '(no title)' : c.name,
+    var conv = { key: uniqueKey(seen, id), id: String(id), format: 'claude', title: blank(c.name) ? NO_TITLE : c.name,
       created: num(c.created_at), updated: num(c.updated_at), defaultModel: null, nodes: {}, current: null, nonText: {}, group: null };
     var prev = null;
     c.chat_messages.forEach(function (m, j) {
@@ -805,7 +812,7 @@
         if (blank(a.file_name)) { if (!blank(a.extracted_content)) parts.push(textPart(a.extracted_content, 'pasted text')); return; }
         names[a.file_name] = true;
         file(a.file_name);
-        if (!blank(a.extracted_content)) above.push(plainMessage(null, role, 'hidden', time, [textPart(a.extracted_content, 'attached file ' + a.file_name)]));
+        if (!blank(a.extracted_content)) above.push(plainMessage(null, role, 'hidden', time, [textPart(a.extracted_content, ATTACHED + a.file_name)]));
       });
       (Array.isArray(m.files) ? m.files : []).forEach(function (f) { if (f && !names[f.file_name]) file(f.file_name); });
       var blocks = Array.isArray(m.content) ? m.content : [];
@@ -844,7 +851,7 @@
 
   function parseGrokOne(c, i, seen, projects) {
     var head = c.conversation, id = head.id || ('conversation-' + (i + 1));
-    var conv = { key: uniqueKey(seen, id), id: String(id), format: 'grok', title: blank(head.title) ? '(no title)' : head.title,
+    var conv = { key: uniqueKey(seen, id), id: String(id), format: 'grok', title: blank(head.title) ? NO_TITLE : head.title,
       created: grokTime(head.create_time), updated: grokTime(head.modify_time), defaultModel: null, nodes: {}, current: null, nonText: {},
       group: typeof head.workspace_id === 'string' && head.workspace_id ? { id: head.workspace_id, kind: 'project', name: projects && projects[head.workspace_id] || null } : null };
     var prev = null, linked = c.responses.some(function (x) { var m = x && (x.response || x); return m && m.parent_response_id !== undefined; });
@@ -870,7 +877,7 @@
   }
 
   /* ---- Gemini. Google Takeout gives one web page listing every prompt, newest first, each with its time and usually the
-     reply. Nothing in it says which chat a prompt was in, so nothing here claims to know: each prompt is read as a record
+     reply. Older downloads do not say which chat a prompt was in, so nothing here claims to know: each prompt is read as a record
      of its own, the records of every file given are put together, and only then are they laid out in sittings, records
      less than an hour apart. The name of a Gem or notebook is on every record made with it, so those get sittings of
      their own. Nothing in the page is ever drawn as a web page: its words are read out and its pictures never loaded. */
@@ -949,27 +956,61 @@
 
   var ZONES = { UTC: 0, GMT: 0, WET: 0, WEST: 1, BST: 1, CET: 1, CEST: 2, EET: 2, EEST: 3, SAST: 2, MSK: 3, IST: 5.5, SGT: 8, HKT: 8, PHT: 8, AWST: 8, JST: 9, KST: 9, ACST: 9.5,
     ACDT: 10.5, AEST: 10, AEDT: 11, NZST: 12, NZDT: 13, BRT: -3, ART: -3, AST: -4, ADT: -3, NST: -3.5, NDT: -2.5, EST: -5, EDT: -4, CST: -6, CDT: -5, MST: -7, MDT: -6, PST: -8, PDT: -7, AKST: -9, AKDT: -8, HST: -10 };
-  var MONTH_OF = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  // the months as Google shortens them, in English, Spanish and Portuguese
+  var MONTH_OF = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+    ene: 0, abr: 3, ago: 7, sept: 8, dic: 11, fev: 1, mai: 4, set: 8, out: 9, dez: 11 };
+  /* One date and time as Google writes it, in any of the page's languages: [year, month, day, hour, minute, second, the
+     word for morning or afternoon, zone]. The zone is a short name in every language. */
+  var GEMINI_DATES = [
+    // Jan 3, 2026, 9:05:09 PM EST
+    [/^([A-Z][a-z]{2})[a-z]* (\d{1,2}), (20\d\d), (\d{1,2}):(\d\d):(\d\d)(?: ([AP]M))? (\S+)$/, [3, 1, 2, 4, 5, 6, 7, 8]],
+    // 3 Jan 2026, 21:05:09 GMT; 3 ene 2026, 21:05:09 CET; 3 de jan. de 2026, 21:05:09 BRT
+    [/^(\d{1,2}) (?:de )?([A-Za-z]{3,})\.? (?:de )?(20\d\d), (\d{1,2}):(\d\d):(\d\d)(?: ([AP]M|[ap]\. ?m\.))? (\S+)$/, [3, 2, 1, 4, 5, 6, 7, 8]],
+    // 2026/01/03 21:05:09 JST; 2026年1月3日 21:05:09 EST
+    [/^(20\d\d)(?:\/|年)(\d{1,2})(?:\/|月)(\d{1,2})日? (\d{1,2}):(\d\d):(\d\d)( )?(\S+)$/, [1, 2, 3, 4, 5, 6, 7, 8]],
+    // 03/01/2026، 9:05:09 م EST: the day first, and the Arabic comma says so
+    [/^(\d{1,2})\/(\d{1,2})\/(20\d\d)، (\d{1,2}):(\d\d):(\d\d)(?: ([صم]))? (\S+)$/, [3, 2, 1, 4, 5, 6, 7, 8]]
+  ];
+  /* CST is China's time to a person in Asia and Central time to one in America. */
+  function chinaTime() { try { return /^Asia\//.test(Intl.DateTimeFormat().resolvedOptions().timeZone); } catch (e) { return false; } }
   /* Google writes every time in the offset of the day of the download: "Mar 1, 2026, 10:00:00 AM EST" and "Mar 1, 2026,
      11:00:00 AM EDT" are one moment. Returns seconds, or null for a time that cannot be read for certain. */
   function geminiTime(s) {
-    var m = /^(?:([A-Z][a-z]{2})[a-z]* (\d{1,2}),|(\d{1,2}) ([A-Z][a-z]{2})[a-z]*) (20\d\d), (\d{1,2}):(\d\d):(\d\d)(?:\s([AP])M)? (\S+)$/.exec(s.replace(/[\s\u202f\u00a0]+/g, ' ').trim());
-    if (!m) return null;
-    var mo = MONTH_OF[(m[1] || m[4]).toLowerCase()], z = /^(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d\d))?$/.exec(m[10]);
-    var off = z ? (z[1] === '-' ? -1 : 1) * (+z[2] + (+z[3] || 0) / 60) : ZONES[m[10]];
-    if (mo === undefined || off === undefined) return null;
-    var h = m[9] ? (+m[6] % 12) + (m[9] === 'P' ? 12 : 0) : +m[6];
-    return Date.UTC(+m[5], mo, +(m[2] || m[3]), h, +m[7], +m[8]) / 1000 - off * 3600;
+    var line = s.replace(/[\u200e\u200f\u061c]/g, '').replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x660); }).replace(/[\s\u202f\u00a0]+/g, ' ').trim(), g = null;
+    GEMINI_DATES.some(function (d) { var m = d[0].exec(line); g = m && d[1].map(function (i) { return m[i]; }); return g; });
+    if (!g) return null;
+    var mo = /^\d+$/.test(g[1]) ? g[1] - 1 : own.call(MONTH_OF, g[1].toLowerCase()) ? MONTH_OF[g[1].toLowerCase()] : MONTH_OF[g[1].slice(0, 3).toLowerCase()];
+    var z = /^(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d\d))?$/.exec(g[7]);
+    var off = z ? (z[1] === '-' ? -1 : 1) * (+z[2] + (+z[3] || 0) / 60) : g[7] === 'CST' && chinaTime() ? 8 : ZONES[g[7]];
+    if (mo === undefined || mo < 0 || mo > 11 || +g[2] < 1 || +g[2] > 31 || off === undefined) return null;
+    var half = (g[6] || '').trim(), h = half ? (+g[3] % 12) + (/^p|^م/i.test(half) ? 12 : 0) : +g[3];
+    return Date.UTC(+g[0], mo, +g[2], h, +g[4], +g[5]) / 1000 - off * 3600;
   }
 
-  function isGeminiPage(text) { return text.indexOf(GEMINI_CELL) >= 0 && />\s*Gemini Apps\s*</.test(text); }
+  /* Google's own words on the page, in the languages it was seen in (in Portuguese and Chinese it writes these in English).
+     Where the words are others, the shape still tells: a record that links to a chat is a prompt, and its first no-break
+     space ends Google's words. */
+  var GEMINI_HEADING = /Gemini Apps|Aplicaciones de Gemini|Gemini アプリ|تطبيقات Gemini/;
+  var GEMINI_ASKED = /^(?:Prompted|Hiciste la petición|送信したメッセージ:|الطلب:)(?=[\s\u00a0<]|&nbsp;|$)/;
+  var GEMINI_FILES = /^(?:Attached \d+ files?|Adjuntaste \d+ archivos?|添付ファイル \d+ 件|ملف واحد مرفق|ملفان مرفقان|\d+ ملف\S* مرفق\S*)\.?$/;
+  var GEMINI_USED = [/^([\s\S]*?) was used in this chat\./, /^En est[ea] (?:chat|conversación) se ha usado ([\s\S]*)\.$/, /^([\s\S]*?) がこのチャットで使用されました。/, /^تم استخدام "?([\s\S]*?)"? في هذه المحادثة\./];
+  var GEMINI_CHAT = /href="https:\/\/gemini\.google\.com\/app\//;
+  function isGeminiPage(text) { return text.indexOf(GEMINI_CELL) >= 0 && new RegExp('>\\s*(?:' + GEMINI_HEADING.source + ')\\s*<').test(text); }
+  // the Gem or notebook a line of Google's names, or null: the address in it says that it is one, and which
+  function geminiLabel(l) {
+    var link = /<a\b[^>]*href="https:\/\/gemini\.google\.com\/(gems|notebooks)\//.exec(l);
+    if (!link) return null;
+    var said = unescapeHtml(l.slice(0, link.index)).replace(/[\s\u00a0]+$/, ''), name = said;
+    GEMINI_USED.some(function (re) { var m = re.exec(said); if (m) name = m[1]; return m; });
+    return { kind: link[1] === 'gems' ? 'gem' : 'notebook', name: name };
+  }
 
   /* One downloaded page as records: {time, prompt, reply, label, files, activity}. */
   function parseGeminiPage(text) {
     var out = { records: [], unread: 0, others: 0 };
     text.split(GEMINI_CELL).slice(1).forEach(function (cell) {
       var kind = /mdl-typography--title">([\s\S]*?)<\/p>/.exec(cell);
-      if (!kind || !/Gemini Apps/.test(kind[1])) { out.others++; return; }
+      if (!kind || !GEMINI_HEADING.test(kind[1])) { out.others++; return; }
       var from = cell.indexOf('mdl-typography--body-1">'), to = cell.indexOf('<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1 mdl-typography--text-right"');
       if (from < 0) { out.unread++; return; }
       var body = cell.slice(from + 24, to > from ? to : undefined).replace(/<\/div>\s*$/, '');
@@ -983,18 +1024,19 @@
       }
       if (time === null || !lines.length) { out.unread++; return; }
       var first = unescapeHtml(lines[0]), r = { time: time, prompt: null, reply: htmlToMarkdown(body.slice(at)), label: null, files: [], activity: null };
-      if (/^Prompted(\s|$)/.test(first) || /^Prompted\s*</.test(lines[0])) r.prompt = first.replace(/^Prompted[\s\u00a0]?/, ''); else r.activity = first;
+      var asked = GEMINI_ASKED.exec(lines[0]) || (to > from && GEMINI_CHAT.test(cell.slice(to)) && /^[^<&\u00a0]{1,60}(?=\u00a0|&nbsp;)/.exec(lines[0]));
+      if (asked) r.prompt = first.slice(asked[0].length).replace(/^[\s\u00a0]/, ''); else r.activity = first;
       var more = [];
       lines.slice(1).forEach(function (l) {
-        var used = /^([\s\S]*?) was used in this chat\.[\s\S]*href="https:\/\/gemini\.google\.com\/(gems|notebooks)\//.exec(l);
-        if (used) { r.label = { kind: used[2] === 'gems' ? 'gem' : 'notebook', name: unescapeHtml(used[1]) }; return; }
-        if (/^Attached \d+ files?\.?$/.test(l.trim())) return;
+        var used = geminiLabel(l);
+        if (used) { r.label = used; return; }
+        if (GEMINI_FILES.test(l.trim())) return;
         var link = /^[-\s\u00a0]*(?:&nbsp;)?<a href="(?!https?:)[^"]*">([\s\S]*?)<\/a>\s*$/.exec(l);
         if (link) { r.files.push(unescapeHtml(link[1])); return; }
         more.push(htmlToMarkdown(l));
       });
       // a prompt that was only a file: Google puts the file where the words would be
-      var only = r.prompt !== null && /^<a href="(?!https?:)[^"]*">([\s\S]*?)<\/a>\s*$/.exec(lines[0].replace(/^Prompted(?:\s|\u00a0|&nbsp;)*/, ''));
+      var only = r.prompt !== null && /^<a href="(?!https?:)[^"]*">([\s\S]*?)<\/a>\s*$/.exec(lines[0].slice(asked[0].length).replace(/^(?:\s|\u00a0|&nbsp;)*/, ''));
       if (only) { r.files.push(unescapeHtml(only[1])); r.prompt = ''; }
       if (more.length) { if (r.prompt !== null) r.prompt += (r.prompt ? '\n' : '') + more.join('\n'); else r.activity += '\n' + more.join('\n'); }
       out.records.push(r);
@@ -1037,7 +1079,7 @@
     // other things Google lists (a canvas made, feedback given) with no prompt near them are counted, not listed as a chat
     return out.filter(function (rs) { return rs.some(function (r) { return r.prompt !== null; }); }).map(function (rs) {
       var id = 'gemini-' + new Date(rs[0].time * 1000).toISOString().slice(0, 19) + 'Z', label = rs[0].label;
-      var words = rs.map(function (r) { return r.prompt; }).filter(function (p) { return !blank(p); })[0] || rs.map(function (r) { return r.files[0] || r.activity; }).filter(Boolean)[0] || '(no title)';
+      var words = rs.map(function (r) { return r.prompt; }).filter(function (p) { return !blank(p); })[0] || rs.map(function (r) { return r.files[0] || r.activity; }).filter(Boolean)[0] || NO_TITLE;
       words = words.replace(/\s+/g, ' ').trim();
       var key = uniqueKey(seen, id);
       var conv = { key: key, id: key, format: 'gemini', title: words.length > 80 ? loneTrim(words.slice(0, 79)) + '...' : words, created: rs[0].time, updated: rs[rs.length - 1].time, defaultModel: null,
@@ -1103,7 +1145,7 @@
     var id = String(c.id || 'pasted-' + (idx + 1)), key = uniqueKey(seen, id);
     // a day with no hour: the moment stands for the same day in nearly every time zone, and only the day is ever shown
     var day = goodDay(c.day) ? c.day : null, at = day ? Date.parse(day + 'T10:00:00Z') / 1000 : null;
-    var conv = { key: key, id: id, format: 'pasted', title: blank(c.title) ? '(no title)' : c.title, created: at, updated: at, day: day, app: blank(c.app) ? null : String(c.app), defaultModel: null, nodes: {}, current: null, nonText: {}, group: null };
+    var conv = { key: key, id: id, format: 'pasted', title: blank(c.title) ? NO_TITLE : c.title, created: at, updated: at, day: day, app: blank(c.app) ? null : String(c.app), defaultModel: null, nodes: {}, current: null, nonText: {}, group: null };
     var prev = null;
     c.messages.forEach(function (m, i) {
       if (!m || typeof m.text !== 'string') return;
@@ -1117,19 +1159,37 @@
   /* A first guess at who spoke, from what copied chats hold: a name before each message, or the row of buttons the app
      shows under one. It is only a guess, and the steward puts it right on the screen. Every line of the text is in a
      message, or in `left` when it is a name or a button of the app. names: {you, ai}, as they stand in the text. */
-  var YOU_WORDS = ['you', 'user', 'human', 'me'];
-  var AI_WORDS = ['assistant', 'ai', 'chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'copilot', 'deepseek', 'mistral', 'le chat', 'meta ai', 'perplexity', 'qwen'];
-  var BUTTON_LINE = /^(edit|copy|share|retry|regenerate|like|dislike|good response|bad response|read aloud|copy link)$/i;
-  var UNDER_REPLY = /^(retry|regenerate|like|dislike|good response|bad response|read aloud)$/i;
+  // English, Spanish, Portuguese, Japanese, Chinese and Arabic together: a chat may be in any of them, whatever the screen's language.
+  // Lines ending in "said" are the ones an app writes for a screen reader ({AI} is any of the names below); the rest are names people type.
+  var YOU_WORDS = ['you', 'user', 'human', 'me', 'tú', 'usted', 'usuario', 'usuaria', 'yo', 'humano', 'você', 'usuário', 'usuária', 'eu', 'あなた', 'ユーザー', '私', '自分',
+    '你', '您', '用户', '我', 'أنت', 'المستخدم', 'أنا'];
+  var YOU_SAID = ['tú dijiste', 'dijiste', 'has dicho', 'você disse', 'あなたの発言', 'あなたのプロンプト', '你说', '您说', '你说了', '我说', 'أنت قلت', 'لقد قلت', 'قلت'];
+  var AI_SAID = ['{AI} dijo', '{AI} ha dicho', 'o {AI} disse', 'a {AI} disse', '{AI} disse', '{AI}\\s*の(?:発言|回答)', '{AI}\\s*说', '{AI}\\s*说了', 'قال {AI}', 'قالت {AI}'];
+  var AI_WORDS = ['assistant', 'ai', 'chatgpt', 'claude', 'gemini', 'grok', 'kimi', 'copilot', 'deepseek', 'mistral', 'le chat', 'meta ai', 'perplexity', 'qwen',
+    'ia', 'asistente', 'assistente', 'アシスタント', '助手', 'ai助手', 'المساعد', 'مساعد', 'الذكاء الاصطناعي'];
+  var UNDER_WORDS = ['retry', 'regenerate', 'like', 'dislike', 'good response', 'bad response', 'read aloud',
+    'reintentar', 'regenerar', 'volver a generar', 'me gusta', 'no me gusta', 'buena respuesta', 'mala respuesta', 'leer en voz alta',
+    'tentar novamente', 'gerar novamente', 'gostei', 'não gostei', 'boa resposta', 'resposta ruim', 'ler em voz alta',
+    '再試行', 'やり直す', '再生成', '良い回答', '悪い回答', '良い応答', '悪い応答', 'いいね', 'よくない', '読み上げる', '音声で読み上げる',
+    '重试', '重新生成', '点赞', '点踩', '赞', '踩', '喜欢', '不喜欢', '好回答', '差回答', '朗读',
+    'إعادة المحاولة', 'إعادة التوليد', 'إعادة الإنشاء', 'أعجبني', 'لم يعجبني', 'إجابة جيدة', 'إجابة سيئة', 'رد جيد', 'رد سيئ', 'القراءة بصوت عالٍ', 'قراءة بصوت عالٍ'];
+  var BUTTON_WORDS = UNDER_WORDS.concat(['edit', 'copy', 'share', 'copy link', 'editar', 'copiar', 'compartir', 'copiar enlace', 'compartilhar', 'copiar link',
+    '編集', 'コピー', '共有', 'リンクをコピー', '编辑', '复制', '分享', '复制链接', 'تعديل', 'تحرير', 'نسخ', 'مشاركة', 'نسخ الرابط']);
+  var BUTTON_LINE = new RegExp('^(' + BUTTON_WORDS.join('|') + ')$', 'i');
+  var UNDER_REPLY = new RegExp('^(' + UNDER_WORDS.join('|') + ')$', 'i');
 
   function guessSpeakers(text, names) {
     names = names || {};
     var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
     function wordsFor(list, own) { return (blank(own) ? [] : [own.trim()]).concat(list).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|'); }
     function labelOf(who, words) {
-      var re = new RegExp('^[#>\\s]*[*_]*(?:' + words + ')(?![\\p{L}\\p{N}])(\\s+said)?\\s*[*_]*\\s*(:?)\\s*[*_]*\\s*(.*)$', 'iu');
+      var re = new RegExp('^[#>\\s]*[*_]*(?:' + words + ')(?![\\p{L}\\p{N}])(\\s+said)?\\s*[*_]*\\s*([:\uff1a]?)\\s*[*_]*\\s*(.*)$', 'iu');
+      var said = new RegExp('^[#>\\s]*[*_]*(' + (who === 'you' ? YOU_SAID.join('|') : AI_SAID.map(function (x) { return x.replace('{AI}', function () { return '(?:' + words + ')'; }); }).join('|')) +
+        ')\\s*[*_]*\\s*([:\uff1a]?)\\s*[*_]*\\s*(.*)$', 'iu');
       return function (l) {
-        var m = re.exec(l);
+        var m = said.exec(l);
+        // the whole line is the app's, or the words come after a colon; "dijiste que..." is a sentence of the chat
+        if (!m || (!m[2] && m[3].trim())) m = re.exec(l);
         if (!m || (!m[2] && m[3].trim())) return null;
         return { who: who, style: m[1] ? 'said' : m[2] ? 'colon' : 'bare', rest: m[3] };
       };
@@ -1405,17 +1465,21 @@
     return list.sort(function (a, b) { return b.count - a.count || (a.firstDay || '9') .localeCompare(b.firstDay || '9') || (a.id < b.id ? -1 : 1); });
   }
 
+  // only the Nook's steps still use this
   function plural(n, one, many) { return fmtNum(n) + ' ' + (n === 1 ? one : many); }
 
+  // GROUP_KIND stands in the volumes; GROUP_SHOWN is the same on the screen
+  var GROUP_SHOWN = { project: tr('Project', null, 'a project in ChatGPT or Grok'), gpt: tr('Custom GPT'), folder: tr('Folder'), gem: tr('Gem', null, 'a Gem made in Gemini'), notebook: tr('Notebook') };
   var GROUP_KIND = { project: 'Project', gpt: 'Custom GPT', folder: 'Folder', gem: 'Gem', notebook: 'Notebook' };
 
   /* A group's label. Never its id. Grok's export names its projects; the others hold no name, so the label says what
      can be known. */
   function groupLabel(g) {
-    var dates = g.firstDay ? (g.lastDay && g.lastDay !== g.firstDay ? g.firstDay + ' to ' + g.lastDay : g.firstDay) : 'no dates recorded';
-    var hint = g.hint.length > 60 ? g.hint.slice(0, 59) + '...' : g.hint;
-    if (g.name) return GROUP_KIND[g.kind] + ' "' + g.name + '", ' + plural(g.count, 'conversation', 'conversations') + ', ' + dates;
-    return GROUP_KIND[g.kind] + ', ' + plural(g.count, 'conversation', 'conversations') + ', ' + dates + ', begins with "' + hint + '"';
+    var dates = !g.firstDay ? tr('no dates recorded') : g.lastDay && g.lastDay !== g.firstDay ? tr('{FROM} to {TO}', { FROM: g.firstDay, TO: g.lastDay }, 'two dates') : g.firstDay;
+    var title = titleShown(g.hint), hint = title.length > 60 ? title.slice(0, 59) + '...' : title;
+    var chats = trn(g.count, '{N} conversation', '{N} conversations');
+    if (g.name) return tr('{KIND} "{NAME}", {CHATS}, {DATES}', { KIND: GROUP_SHOWN[g.kind], NAME: g.name, CHATS: chats, DATES: dates }, 'in the list of groups; {KIND} is Project or Gem');
+    return tr('{KIND}, {CHATS}, {DATES}, begins with "{TITLE}"', { KIND: GROUP_SHOWN[g.kind], CHATS: chats, DATES: dates, TITLE: hint }, 'in the list of groups; {KIND} is Project or Folder');
   }
 
   var NO_GROUP = '\u0000none';
@@ -1480,12 +1544,12 @@
     return out;
   }
 
-  var FORMAT_NAME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', grok: 'Grok', openwebui: 'Open WebUI', pasted: 'pasted' };
+  var FORMAT_NAME = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', grok: 'Grok', openwebui: 'Open WebUI', pasted: tr('pasted', null, 'in a list of apps: ChatGPT, Claude and pasted conversations') };
   function formatLabel(kinds) {
-    if (kinds.length === 1 && kinds[0] === 'pasted') return 'Pasted chat';
-    if (kinds.length === 1) return FORMAT_NAME[kinds[0]] + (kinds[0] === 'openwebui' ? ' chat export' : ' export');
+    if (kinds.length === 1 && kinds[0] === 'pasted') return tr('Pasted chat');
+    if (kinds.length === 1) return kinds[0] === 'openwebui' ? tr('Open WebUI chat export') : tr('{APP} export', { APP: FORMAT_NAME[kinds[0]] });
     var n = Object.keys(FORMAT_NAME).filter(function (k) { return kinds.indexOf(k) >= 0; }).map(function (k) { return FORMAT_NAME[k]; });
-    return n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] + ' conversations';
+    return tr('{APPS} conversations', { APPS: W.list(n) });
   }
 
   /* files: Blob/File list (each with .name). Returns what was found. Throws ReadError with a plain message. */
@@ -1501,12 +1565,12 @@
     }
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
-      if (f.size === 0) throw ReadError('This file is empty');
+      if (f.size === 0) throw ReadError(tr('This file is empty'));
       if (await looksLikeZip(f)) {
         if (onStep) await onStep('zip');
         var entries = await readZipDirectory(f);
         if (savedRecordEntry(entries)) {
-          var err = ReadError('This is a ZIP saved by this page. Use Open a ZIP this page saved.');
+          var err = ReadError(tr('This is a ZIP saved by this page. Use Open a ZIP this page saved.'));
           err.savedFolder = true;
           throw err;
         }
@@ -1531,7 +1595,7 @@
             var pageName = web[w].name;
             zipOthers = zipOthers.filter(function (z) { return z.name !== pageName; });
           }
-          if (isTakeout && geminiPages.length === pagesBefore) throw ReadError(entries.some(function (e) { return !e.isDir && /\.json$/i.test(e.name) && /activity[^/]*\/[^/]*gemini/i.test(e.name.replace(/[^/]*$/, '')); }) ? MSG_GEMINI_JSON : MSG_GEMINI_NONE);
+          if (isTakeout && geminiPages.length === pagesBefore) throw ReadError(entries.some(function (e) { return !e.isDir && /\.json$/i.test(e.name) && /\/[^/]*gemini[^/]*\/$/i.test(e.name.replace(/[^/]*$/, '')); }) ? MSG_GEMINI_JSON : MSG_GEMINI_NONE);
         }
         if (!convEntries.length && geminiPages.length === pagesBefore) {
           // an Open WebUI export inside a ZIP, or one whose file has another name: any .json that holds chats
@@ -1547,7 +1611,7 @@
           }
           if (jsonDocs.length === docsBefore && isClaudePart(fileName(f))) { partOnly.push(fileName(f)); continue; }
           // this ZIP itself must hold chats, even when another file given beside it does
-          if (jsonDocs.length === docsBefore) throw ReadError('This ZIP file holds no conversations file');
+          if (jsonDocs.length === docsBefore) throw ReadError(tr('This ZIP file holds no conversations file'));
         }
         convEntries.sort(function (a, b) { return conversationFileOrder(a.name) - conversationFileOrder(b.name); });
         for (var c = 0; c < convEntries.length; c++) {
@@ -1726,6 +1790,19 @@
     return z;
   }
 
+  /* fmtDate, fmtDateTime and dateRange write what stands in the volumes, the same in every language. Each has a twin,
+     ...Shown, for the screen, Library.html and the other files a person reads. */
+  function noTime(sec) { return sec === null || sec === undefined || !isFinite(sec); }
+  function fmtDateShown(sec, tz) { return noTime(sec) ? tr('no date') : fmtDate(sec, tz); }
+  function fmtDateTimeShown(sec, tz) { return noTime(sec) ? tr('time not recorded') : fmtDateTime(sec, tz); }
+  function dateRangeShown(a, b, tz) {
+    var none = function (x) { return x === null || x === undefined; };
+    if (none(a) && none(b)) return tr('no dates recorded');
+    if (none(a) || none(b)) return fmtDateShown(none(a) ? b : a, tz);
+    var x = fmtDateShown(a, tz), y = fmtDateShown(b, tz);
+    return x === y ? x : tr('{FROM} to {TO}', { FROM: x, TO: y }, 'two dates');
+  }
+
   function fmtDate(sec, tz) {
     if (sec === null || sec === undefined || !isFinite(sec)) return 'no date';
     var z = zoned(sec, tz);
@@ -1746,7 +1823,9 @@
     return x === y ? x : x + ' to ' + y;
   }
 
-  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function fmtNum(n) { return W.num(n); }
+  // a number in the volumes: 12,286 in every language
+  function volNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
   /* ------------------------------------------------------------------ parts, cuts and hidden blocks */
 
@@ -1784,6 +1863,14 @@
     return t === 'reasoning' ? 'Reasoning block' : t === 'tool_calls' ? 'Tool calls block' : t === 'code_interpreter' ? 'Code run block' : 'Folded block (' + t + ')';
   }
 
+  function blockLabelShown(t) {
+    return t === 'reasoning' ? tr('Reasoning block') : t === 'tool_calls' ? tr('Tool calls block') : t === 'code_interpreter' ? tr('Code run block') : tr('Folded block ({KIND})', { KIND: t });
+  }
+  function blockLeftShown(t) {
+    return t === 'reasoning' ? tr('Reasoning block not included') : t === 'tool_calls' ? tr('Tool calls block not included') : t === 'code_interpreter' ? tr('Code run block not included')
+      : tr('Folded block ({KIND}) not included', { KIND: t });
+  }
+
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
   /* The steward's leaving-out for one conversation: {leftOut: {node: true}, parts: [{node, part, start, end}]} */
@@ -1791,49 +1878,99 @@
   function partCutsFor(cc, node) { return (cc.parts || []).filter(function (p) { return p.node === node; }); }
 
   /* What a message shows in the Library: its kept words, each passage exact, and plain markers where something
-   * was not shown (a picture, a part left out by the steward, a hidden block). */
+   * was not shown (a picture, a part left out by the steward, a hidden block). The labels are those of the volumes, the
+   * same in every language; `is` and what stands beside it say the same as facts, from which segmentShown writes the
+   * label in the page's language. */
   function messageSegments(msg, partCuts, includeHidden) {
     var segs = [], n = msg.parts.length;
     var anyNonText = msg.parts.some(function (p) { return p.type !== 'text'; });
-    if (!hasWords(msg) && !anyNonText) return { simple: false, empty: true, segs: [{ t: 'marker', text: 'No words in this message' }] };
+    if (!hasWords(msg) && !anyNonText) return { simple: false, empty: true, segs: [{ t: 'marker', text: 'No words in this message', is: 'empty' }] };
     var simple = n === 1 && msg.parts[0].type === 'text';
     for (var i = 0; i < n; i++) {
       var p = msg.parts[i];
       var pre = n > 1 ? 'part ' + (i + 1) + ' of ' + n + ', ' : '';
-      if (p.type === 'media') { segs.push({ t: 'marker', text: pre + p.kind + ', not shown as text' }); continue; }
-      if (p.type === 'tool') { segs.push({ t: 'marker', text: pre + (includeHidden ? 'tool item (' + p.kind + '), not shown as text' : 'tool item not included') }); continue; }
-      if (p.text === '') { segs.push({ t: 'marker', text: pre + 'text, no words' }); simple = false; continue; }
+      if (p.type === 'media') { segs.push({ t: 'marker', text: pre + p.kind + ', not shown as text', is: 'media', kind: p.kind, at: i + 1, of: n }); continue; }
+      if (p.type === 'tool') { segs.push({ t: 'marker', text: pre + (includeHidden ? 'tool item (' + p.kind + '), not shown as text' : 'tool item not included'), is: includeHidden ? 'tool' : 'toolLeft', kind: p.kind, at: i + 1, of: n }); continue; }
+      if (p.text === '') { segs.push({ t: 'marker', text: pre + 'text, no words', is: 'noWords', at: i + 1, of: n }); simple = false; continue; }
       var ranges = [];
       (partCuts || []).forEach(function (c) {
-        if (c.part === i && c.end > c.start) ranges.push({ start: c.start, end: c.end, label: 'Part left out by the steward (' + fmtNum(c.end - c.start) + ' characters)', cut: true });
+        if (c.part === i && c.end > c.start) ranges.push({ start: c.start, end: c.end, label: 'Part left out by the steward (' + volNum(c.end - c.start) + ' characters)', cut: true });
       });
       if (p.embedded && !includeHidden) {
-        embeddedBlocks(p.text).forEach(function (b) { ranges.push({ start: b.start, end: b.end, label: blockLabel(b.type) + ' not included' }); });
+        embeddedBlocks(p.text).forEach(function (b) { ranges.push({ start: b.start, end: b.end, label: blockLabel(b.type) + ' not included', block: b.type }); });
       }
       if (!ranges.length) {
-        segs.push({ t: 'quote', part: i, start: 0, end: p.text.length, text: p.text, label: n > 1 ? pre + (p.label || 'text') : (p.label || null) });
+        segs.push({ t: 'quote', part: i, start: 0, end: p.text.length, text: p.text, label: n > 1 ? pre + (p.label || 'text') : (p.label || null), is: 'whole', name: p.label || null, at: i + 1, of: n });
         if (p.label) simple = false;
         continue;
       }
       simple = false;
       ranges.sort(function (a, b) { return a.start - b.start || b.end - a.end; });
       // "kept passage" only where the steward cut something in this part; around an app block it is just text
-      var what = ranges.some(function (r) { return r.cut; }) ? 'kept passage' : 'text';
+      var wasCut = ranges.some(function (r) { return r.cut; }), what = wasCut ? 'kept passage' : 'text';
       var pos = 0, lastWasBlock = false;
+      var marker = function (r) { return { t: 'marker', text: r.label, cut: !!r.cut, is: r.cut ? 'cut' : 'block', kind: r.block || null, characters: r.end - r.start }; };
+      var piece = function (from, to) {
+        return { t: 'quote', part: i, start: from, end: to, text: p.text.slice(from, to), label: pre + what + ', characters ' + from + ' to ' + to, is: wasCut ? 'kept' : 'piece', at: i + 1, of: n };
+      };
       ranges.forEach(function (r) {
         if (r.end <= pos) return;
         var s = Math.max(r.start, pos);
         // only white space between two app blocks, or before the first, is the blocks' own layout, not words
         var gapOnly = !r.cut && /^\s*$/.test(p.text.slice(pos, s)) && (pos === 0 || lastWasBlock);
         lastWasBlock = !r.cut;
-        if (gapOnly) { segs.push({ t: 'marker', text: r.label, cut: !!r.cut }); pos = r.end; return; }
-        if (s > pos) segs.push({ t: 'quote', part: i, start: pos, end: s, text: p.text.slice(pos, s), label: pre + what + ', characters ' + pos + ' to ' + s });
-        segs.push({ t: 'marker', text: r.label, cut: !!r.cut });
+        if (gapOnly) { segs.push(marker(r)); pos = r.end; return; }
+        if (s > pos) segs.push(piece(pos, s));
+        segs.push(marker(r));
         pos = r.end;
       });
-      if (pos < p.text.length) segs.push({ t: 'quote', part: i, start: pos, end: p.text.length, text: p.text.slice(pos), label: pre + what + ', characters ' + pos + ' to ' + p.text.length });
+      if (pos < p.text.length) segs.push(piece(pos, p.text.length));
     }
     return { simple: simple, empty: false, segs: segs };
+  }
+
+  /* ---- The same labels in the page's language, for the screen, Library.html and the chats for Open WebUI. What is counted
+     and how a part is labelled stays English in the data (the volumes print it); these look up the word to show. */
+
+  var KIND_SHOWN = { picture: tr('picture'), audio: tr('audio'), video: tr('video'), 'audio or video': tr('audio or video'), 'attached file': tr('attached file'), 'other part': tr('other part', null, 'a part of a message of an unknown kind'),
+    'tool item': tr('tool item'), 'search or tool step': tr('search or tool step') };
+  var own = Object.prototype.hasOwnProperty;
+  function kindShown(k) { return own.call(KIND_SHOWN, k) ? KIND_SHOWN[k] : k; }
+  /* A kind with its count: "1 picture", "3 picture items". A kind the page has no word for keeps the export's own. */
+  function kindCountShown(k, count) {
+    if (k === 'picture') return trn(count, '{N} picture', '{N} picture items');
+    if (k === 'audio') return trn(count, '{N} audio', '{N} audio items');
+    if (k === 'video') return trn(count, '{N} video', '{N} video items');
+    if (k === 'audio or video') return trn(count, '{N} audio or video', '{N} audio or video items');
+    if (k === 'attached file') return trn(count, '{N} attached file', '{N} attached file items');
+    if (k === 'other part') return trn(count, '{N} other part', '{N} other part items');
+    if (k === 'tool item') return trn(count, '{N} tool item', '{N} tool item items');
+    if (k === 'search or tool step') return trn(count, '{N} search or tool step', '{N} search or tool step items');
+    return trn(count, '{N} {KIND}', '{N} {KIND} items', { KIND: k });
+  }
+  function nonTextShown(counts) { return W.commas(Object.keys(counts || {}).sort().map(function (k) { return kindCountShown(k, counts[k]); })); }
+
+  var LABEL_SHOWN = { 'transcription of audio': tr('transcription of audio'), 'thought summary': tr('thought summary'), thought: tr('thought', null, 'label above what the AI was thinking'),
+    profile: tr('profile', null, 'label above what a person told ChatGPT about themselves'), instructions: tr('instructions', null, 'label above a person\'s custom instructions'), 'pasted text': tr('pasted text') };
+  /* The label of a part of a message: the page's own ones in its language, the export's own as they are; with none, "text". */
+  function partLabelShown(l) {
+    if (!l) return tr('text', null, 'label above the words of one part of a message');
+    if (own.call(LABEL_SHOWN, l)) return LABEL_SHOWN[l];
+    return l.indexOf(ATTACHED) === 0 ? tr('attached file {FILE}', { FILE: l.slice(ATTACHED.length) }) : l;
+  }
+  function partOfShown(at, of, what) { return of > 1 ? tr('Part {K} of {COUNT}, {WHAT}', { K: at, COUNT: of, WHAT: what }, 'above a part of a message; {WHAT} is a label such as: picture, not shown as text') : what; }
+  function titleShown(t) { return t === NO_TITLE ? tr('(no title)') : t; }
+  function noteShown(n) { return n === NO_REPLY ? tr('No reply found in the files given') : n; }
+
+  /* The label of one segment (messageSegments); null for words that need none. */
+  function segmentShown(s) {
+    if (s.is === 'empty') return tr('No words in this message');
+    if (s.is === 'cut') return trn(s.characters, 'Part left out by the steward ({N} characters)', 'Part left out by the steward ({N} characters)');
+    if (s.is === 'block') return blockLeftShown(s.kind);
+    if (s.is === 'whole' && s.of === 1 && !s.name) return null;
+    return cap(partOfShown(s.at, s.of, s.is === 'media' ? tr('{KIND}, not shown as text', { KIND: kindShown(s.kind) }) : s.is === 'tool' ? tr('tool item ({KIND}), not shown as text', { KIND: s.kind })
+      : s.is === 'toolLeft' ? tr('tool item not included') : s.is === 'noWords' ? tr('text, no words') : s.is === 'kept' ? tr('kept passage, characters {FROM} to {TO}', { FROM: s.start, TO: s.end })
+        : s.is === 'piece' ? tr('text, characters {FROM} to {TO}', { FROM: s.start, TO: s.end }) : partLabelShown(s.name)));
   }
 
   function segmentsText(sg) {
@@ -1849,7 +1986,7 @@
   /* Text the search box looks in: the title and the words the Library would hold, on the chosen versions only,
      hidden messages only with the Library's switch on, nothing the steward left out. */
   function searchText(conv, cuts, choices, includeHidden) {
-    var parts = [conv.title];
+    var parts = [titleShown(conv.title)];
     libraryItems(conv, { cuts: cuts, choices: choices, includeHidden: !!includeHidden }).forEach(function (it) {
       if (it.gap) return;
       it.sg.segs.forEach(function (s) { if (s.t === 'quote') parts.push(s.text); });
@@ -1878,6 +2015,18 @@
     if (m.role === 'user') return steward + ' (hidden)';
     if (m.role === 'assistant') return being + ' (hidden)';
     return m.role + ' (hidden)';
+  }
+
+  /* speakerLabel in the page's language; the volumes keep speakerLabel. */
+  function speakerShown(m, names) {
+    if (m.kind === 'speech') return m.role === 'user' ? names.steward : names.being;
+    if (m.kind === 'thinking') return tr('{AI} (thinking)', { AI: names.being });
+    if (m.kind === 'tool') {
+      if (m.role === 'tool') return m.name ? tr('Tool ({TOOL})', { TOOL: m.name }) : tr('Tool');
+      return m.recipient ? tr('{AI} (to {TOOL})', { AI: names.being, TOOL: m.recipient }, 'the AI sent this to a tool') : tr('{AI} (to a tool)', { AI: names.being });
+    }
+    if (m.role === 'system') return tr('System (hidden)');
+    return tr('{NAME} (hidden)', { NAME: m.role === 'user' ? names.steward : m.role === 'assistant' ? names.being : m.role }, 'a message the app did not show');
   }
 
   function nonTextLine(counts) {
@@ -1915,16 +2064,24 @@
     var steward = (o.stewardName || '').trim() || 'Steward';
     return { being: being, steward: steward };
   }
+  /* The same for what a person reads. The words that stand for a name not given stay English in the volumes, in the folder's
+     name and id, and in kit-record.json (see givenNames). */
+  function namesShown(o) {
+    return { being: (o.beingName || '').trim() || tr('Being', null, 'stands for the AI\'s name when none was typed'),
+      steward: (o.stewardName || '').trim() || tr('Steward', null, 'stands for the person\'s name when none was typed') };
+  }
 
   function volumeFileName(v, width) { return 'volume-' + pad(v, width) + '.md'; }
 
+  /* The volumes, the catalog, the index and the Tail are the same in every language, byte for byte: a longer heading could move
+     a message to another volume and change its Locator. Nothing here goes through tr, and numbers are written by volNum. */
   function volumeHeader(vol, names, tz) {
     var lines = ['# Volume ' + vol.number, '',
       '- File: ' + vol.fileName,
       '- Library of: ' + names.being,
       '- Dates: ' + dateRange(vol.first, vol.last, tz),
-      '- Messages: ' + fmtNum(vol.messageCount),
-      '- Conversations: ' + fmtNum(vol.segments.length)];
+      '- Messages: ' + volNum(vol.messageCount),
+      '- Conversations: ' + volNum(vol.segments.length)];
     for (var i = 0; i < vol.segments.length; i++) {
       var s = vol.segments[i];
       lines.push('  - ' + s.convNo + ' ' + s.title + ' (' + msgNumber(s.fromMsg) + ' to ' + msgNumber(s.toMsg) + ')');
@@ -1938,10 +2095,10 @@
   }
 
   // a pasted chat may have a day the steward gave, never an hour
-  function startedLine(info, tz, sep) { return info.day ? 'Date given by the steward' + sep + info.day : 'Started' + sep + fmtDateTime(info.first, tz); }
+  function startedLine(info, tz) { return info.day ? 'Date given by the steward: ' + info.day : 'Started: ' + fmtDateTime(info.first, tz); }
   function convHeading(seg, info, tz) {
     return ['## ' + seg.convNo + ' ' + seg.title, '',
-      'Conversation id: ' + info.id + ' | ' + startedLine(info, tz, ': ') + (info.made ? ' | ' + info.made : '') +
+      'Conversation id: ' + info.id + ' | ' + startedLine(info, tz) + (info.made ? ' | ' + info.made : '') +
       (seg.continuedFrom ? ' | Continued from ' + seg.continuedFrom + ', picks up at ' + msgNumber(seg.fromMsg) : ''), '', ''].join('\n');
   }
 
@@ -1951,7 +2108,7 @@
 
   function gapLine(g) {
     return g.count === 1 ? '1 message left out by the steward: ' + msgNumber(g.from)
-      : fmtNum(g.count) + ' messages left out by the steward: ' + msgNumber(g.from) + ' to ' + msgNumber(g.to);
+      : volNum(g.count) + ' messages left out by the steward: ' + msgNumber(g.from) + ' to ' + msgNumber(g.to);
   }
 
   function messageBlock(item, convNo, volNo, names, tz) {
@@ -2013,6 +2170,7 @@
     var lib = cut(chosen, opts, names, size, 3, tz);
     if (lib.volumes.length > 999) lib = cut(chosen, opts, names, size, String(lib.volumes.length).length, tz);
     lib.names = names;
+    lib.namesShown = namesShown(opts);
     lib.volumeSize = size;
     lib.timeZone = tz;
     lib.includeHidden = !!opts.includeHidden;
@@ -2141,9 +2299,9 @@
     var L = ['# Tail', '',
       '- File: Tail.md',
       '- Library of: ' + names.being,
-      '- Messages: ' + fmtNum(picked.length) + ', the last kept messages of the Library, in date order',
+      '- Messages: ' + volNum(picked.length) + ', the last kept messages of the Library, in date order',
       '- Dates: ' + dateRange(first, last, tz),
-      '- Conversations: ' + fmtNum(convs.length)];
+      '- Conversations: ' + volNum(convs.length)];
     convs.forEach(function (c) { L.push('  - ' + c.convNo + ' ' + c.title + ' (' + msgNumber(ranges[c.key].from) + ' to ' + msgNumber(ranges[c.key].to) + ')'); });
     L.push('- Hidden messages, tool traffic and thinking: not included', '- ' + zoneLine(lib), '', '');
     var body = '', cur = null;
@@ -2159,11 +2317,11 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20, 32);
   }
 
-  /* A message's words as in its volume, without the heading and locator lines. */
+  /* A message's words as in its volume, without the heading and locator lines; the page's own labels in its language. */
   function chatContent(msg, sg) {
-    var nt = nonTextLine(msg.extras);
-    var body = segmentsText(sg).slice(1, -2);
-    return nt ? 'Not shown as text: ' + nt + '\n\n' + body : body;
+    var nt = nonTextShown(msg.extras);
+    var body = sg.simple ? sg.segs[0].text : sg.segs.map(function (s) { return '[' + (segmentShown(s) || cap(partLabelShown(null))) + ']' + (s.t === 'quote' ? '\n' + s.text : ''); }).join('\n\n');
+    return nt ? tr('Not shown as text: {ITEMS}', { ITEMS: nt }) + '\n\n' + body : body;
   }
 
   /* Each chosen conversation as its own Open WebUI chat, kept path only, in the form Open WebUI imports. */
@@ -2202,8 +2360,8 @@
       var t1 = ci.last !== null && ci.last !== undefined ? Math.floor(ci.last) : t0;
       var chatId = stableId([conv.key]);
       chats.push({
-        id: chatId, title: conv.title,
-        chat: { id: chatId, title: conv.title, models: models, params: {}, history: { currentId: list[list.length - 1].id, messages: msgs },
+        id: chatId, title: titleShown(conv.title),
+        chat: { id: chatId, title: titleShown(conv.title), models: models, params: {}, history: { currentId: list[list.length - 1].id, messages: msgs },
           messages: flat, tags: [], timestamp: t0 !== null ? t0 * 1000 : null, files: [] },
         updated_at: t1, created_at: t0, share_id: null, archived: false, pinned: false, meta: {}, folder_id: null
       });
@@ -2293,15 +2451,15 @@
   var HOME_FOLDERS = { nook: 'For the Nook/', openWebUI: 'For Open WebUI/', chatApp: 'For a chat app/' };
   // said at the end of each home's steps, not first
   // said on the Console screen and in the chat app's steps
-  var CHATGPT_REPLACES = 'Pasting over what is already in that box replaces it. If there is text there you want to keep, copy it somewhere first.';
-  var CHATGPT_NEW = 'The Console reaches new chats.';
-  var OWUI_TRIED = 'Checked in Open WebUI 0.12.5 (December 2026). App menus can change over time; if a step does not match your screen, stop there and nothing is lost.';
-  var NOT_TRIED = 'These steps follow the app\'s current layout and are still being tested. If a screen looks different, stop there; your files stay safe.';
+  var CHATGPT_REPLACES = tr('Pasting over what is already in that box replaces it. If there is text there you want to keep, copy it somewhere first.');
+  var CHATGPT_NEW = tr('The Console reaches new chats.');
+  var OWUI_TRIED = tr('Checked in Open WebUI 0.14.3 (December 2026). App menus can change over time; if a step does not match your screen, stop there and nothing is lost.');
+  var NOT_TRIED = tr('These steps follow the app\'s current layout and are still being tested. If a screen looks different, stop there; your files stay safe.');
   // where the Console goes in ChatGPT, from OpenAI's help page as read on 2026-12-09; the same words on the
   // Console screen and in the chat app's Steps.txt
-  var CHATGPT_WHERE = 'To use this in ChatGPT: Settings, then Personalization, then Custom instructions. Paste, save, and start a new chat.';
-  var CHATGPT_PHONE = 'On the phone apps: Settings, then Customize ChatGPT.';
-  var CHATGPT_SIZES = 'Free and Go plans hold 1,500 characters. Plus, Pro, Business, Enterprise and Education hold 5,000.';
+  var CHATGPT_WHERE = tr('To use this in ChatGPT: Settings, then Personalization, then Custom instructions. Paste, save, and start a new chat.');
+  var CHATGPT_PHONE = tr('On the phone apps: Settings, then Customize ChatGPT.');
+  var CHATGPT_SIZES = tr('Free and Go plans hold 1,500 characters. Plus, Pro, Business, Enterprise and Education hold 5,000.');
   // how to open a path, and hidden folders, in Linux file managers
   // the page's own words for this (The Nook's card on Moving in), at the top of the Nook's Steps.txt
   var NOOK_NOT_RELEASED = 'The Nook is not released yet.';
@@ -2320,50 +2478,56 @@
   var NOOK_CONSOLE_MAX = 5500;
   function nookConsoleOver(text) { return text.replace(FRONT_MATTER, '').length > NOOK_CONSOLE_MAX; }
   var OWUI_FILE = 'conversations-for-open-webui.json';
-  var OWUI_LEFT_OUT = 'Messages you left out of the Library are not in the imported chats.';
+  var OWUI_LEFT_OUT = tr('Messages you left out of the Library are not in the imported chats.');
   var ANSWER_NAME = 'Answer from the old home.md';
   var SOURCES_NAME = 'Where each line came from.md';
   var PASSPORT_NAME = 'Passport.md';
   var NOTHING_TO_COPY = 'Nothing in this folder is ready to copy yet, so there are no steps.';
-  var SOURCES_LINE = '- ' + SOURCES_NAME + ': where each line of this Console came from. It is for you, not for your AI.';
+  var SOURCES_LINE = '- ' + tr('{FILE}: where each line of this Console came from. It is for you, not for your AI.', { FILE: SOURCES_NAME });
   // a size whose Console is longer than its limit is not put in a home's folder; its steps say so
-  var TOO_LONG = 'The Console is longer than {LIMIT} characters, so {FILE} is not in this folder. Make the Console again with shorter answers, a shorter name or shorter edits.';
-  var OWN_TOO_LONG = 'The Console you already have is longer than {LIMIT} characters, so {FILE} is not in this folder. Shorten it and save the folder again.';
-  function ownTooLongLine(file, limit) { return OWN_TOO_LONG.replace('{LIMIT}', function () { return fmtNum(limit); }).replace('{FILE}', function () { return file; }); }
-  function tooLongLine(file, limit) { return TOO_LONG.replace('{LIMIT}', function () { return fmtNum(limit); }).replace('{FILE}', function () { return file; }); }
+  var TOO_LONG = tr('The Console is longer than {LIMIT} characters, so {FILE} is not in this folder. Make the Console again with shorter answers, a shorter name or shorter edits.');
+  var OWN_TOO_LONG = tr('The Console you already have is longer than {LIMIT} characters, so {FILE} is not in this folder. Shorten it and save the folder again.');
+  function ownTooLongLine(file, limit) { return W.fill(OWN_TOO_LONG, { LIMIT: fmtNum(limit), FILE: file }); }
+  function tooLongLine(file, limit) { return W.fill(TOO_LONG, { LIMIT: fmtNum(limit), FILE: file }); }
 
   function numbered(list) { return list.map(function (x, i) { return (i + 1) + '. ' + x; }); }
 
   // a Console written elsewhere: kept as it was given, and how it fits the chat app boxes the page knows
-  var OWN_FITS_BOTH = 'It fits a box of up to 1,500 characters, and one of up to 5,000.';
-  var OWN_FITS_5000 = 'It is longer than 1,500 characters, so it does not fit a box of up to 1,500. It fits one of up to 5,000.';
-  var OWN_FITS_NONE = 'It is longer than 5,000 characters, so it does not fit a box of up to 5,000. It is saved whole, as it is.';
+  var OWN_FITS_BOTH = tr('It fits a box of up to 1,500 characters, and one of up to 5,000.');
+  var OWN_FITS_5000 = tr('It is longer than 1,500 characters, so it does not fit a box of up to 1,500. It fits one of up to 5,000.');
+  var OWN_FITS_NONE = tr('It is longer than 5,000 characters, so it does not fit a box of up to 5,000. It is saved whole, as it is.');
   function ownFits(count) { return count <= 1500 ? OWN_FITS_BOTH : count <= 5000 ? OWN_FITS_5000 : OWN_FITS_NONE; }
   var OWN_CHAT_FILE = 'Console.txt';
-  var OWN_OTHER_APP = 'Another chat app: open its instructions box, and paste Console.txt into it if it fits. Claude has account and project instructions. Gemini has "Instructions for Gemini".';
+  var OWN_OTHER_APP = tr('Another chat app: open its instructions box, and paste Console.txt into it if it fits. Claude has account and project instructions. Gemini has "Instructions for Gemini".');
   // the other documents for the AI, in each home's folder
   var WRITINGS_LINE = '- Chamber/writings/: the other documents for {AI}, as they were given: {FILES}.';
-  var DOCUMENTS_LINE = '- Documents/: the other documents for {AI}, as they were given: {FILES}.';
+  var DOCUMENTS_LINE = '- ' + tr('Documents/: the other documents for {AI}, as they were given: {FILES}.');
   var NOOK_COPY_CHAMBER = 'Copy everything inside Chamber/ from this folder into that resident\'s Chamber folder.';
   var NOOK_COPY_WRITINGS = 'Copy everything inside Chamber/ from this folder into that resident\'s Chamber folder. The other documents go with it, into Chamber/writings/.';
-  var DOCUMENTS_STEP = 'Later, share the files in Documents/ in the chat one at a time, when the moment is right.';
+  var DOCUMENTS_STEP = tr('Later, share the files in Documents/ in the chat one at a time, when the moment is right.');
   // the Passport, in each home's folder
-  var PASSPORT_LINE = '- Passport.md: the Passport, a description of {AI} to paste into a chat or keep.';
+  var PASSPORT_LINE = '- ' + tr('Passport.md: the Passport, a description of {AI} to paste into a chat or keep.');
   // the Going further documents, in each home's folder
   var FURTHER_NOOK_LINE = '- Chamber/{FILE}: the {DOC}, made in Going further.';
-  var FURTHER_LINE = '- Going further/{FILE}: the {DOC}, made in Going further.';
-  var FURTHER_OWUI_STEP = 'Later, when {AI} needs one of the files in Going further/, attach it to a message. In Workspace, Knowledge can also hold them for the model {AI}.';
-  var FURTHER_CHAT_STEP = 'Later, when {AI} needs one of the files in Going further/, attach it to a message, or paste it in.';
-  var FURTHER_DOC = { 'Volume Index.md': 'Volume Index', 'Life Map.md': 'Life Map', 'Codex.md': 'Codex' };
-  function furtherLines(t, list) { return (list || []).map(function (f) { return t.replace('{FILE}', function () { return f; }).replace('{DOC}', function () { return FURTHER_DOC[f] || f; }); }); }
-  function namesLine(t, being, names) { return t.replace('{AI}', function () { return being; }).replace('{FILES}', function () { return names.join(', '); }); }
+  var FURTHER_LINE = '- ' + tr('Going further/{FILE}: the {DOC}, made in Going further.');
+  var FURTHER_OWUI_STEP = tr('Later, when {AI} needs one of the files in Going further/, attach it to a message. In Workspace, Knowledge can also hold them for the model {AI}.');
+  var FURTHER_CHAT_STEP = tr('Later, when {AI} needs one of the files in Going further/, attach it to a message, or paste it in.');
+  var FURTHER_DOC = { 'Volume Index.md': tr('Volume Index'), 'Life Map.md': tr('Life Map'), 'Codex.md': tr('Codex') };
+  function furtherLines(t, list) { return (list || []).map(function (f) { return W.fill(t, { FILE: f, DOC: FURTHER_DOC[f] || f }); }); }
+  function namesLine(t, being, names) { return W.fill(t, { AI: being, FILES: W.commas(names) }); }
   // what a newcomer needs before the steps, the Binder folder, and where the volumes are for later
-  var OWUI_BEFORE = 'Before you start: Open WebUI must be installed and running, with at least one model to chat with. To learn how: https://docs.openwebui.com/';
-  var UNZIP_FIRST = 'Unzip {ZIP} first. These steps use the folder {HOME} inside it.';
-  var BINDER_LINE = '- Binder/: for the notes {AI} writes as you read the saved conversations together, with Walk.html.';
-  var VOLUMES_LATER = 'The volumes to attach later are the files in Library/.';
-  function unzipLine(pkg, home) { return pkg.folder ? UNZIP_FIRST.replace('{ZIP}', function () { return pkg.folder + '.zip'; }).replace('{HOME}', function () { return HOME_FOLDERS[home]; }) : null; }
-  function walkLine(being) { var W = typeof module !== 'undefined' && module.exports ? require('./walk.js') : root.PresenceWalk; return W.stepsLine(being); }
+  var OWUI_BEFORE = tr('Before you start: Open WebUI must be installed and running, with at least one model to chat with. To learn how, with pictures: https://sovereignsteward.ai/open-webui/');
+  var UNZIP_FIRST = tr('Unzip {ZIP} first. These steps use the folder {HOME} inside it.');
+  var BINDER_LINE = '- ' + tr('Binder/: for the notes {AI} writes as you read the saved conversations together, with Walk.html.');
+  var VOLUMES_LATER = tr('The volumes to attach later are the files in Library/.');
+  var OWUI_VOLUMES = tr('Before you attach the first one: open Settings, and near the end of the Preferences page, under File, click Relevant passages so that it says Full text. Then click Save. Without this, only parts of a volume may be read.');
+  function unzipLine(pkg, home) { return pkg.folder ? W.fill(UNZIP_FIRST, { ZIP: pkg.folder + '.zip', HOME: HOME_FOLDERS[home] }) : null; }
+  function walkLine(being) { var Wk = typeof module !== 'undefined' && module.exports ? require('./walk.js') : root.PresenceWalk; return Wk.stepsLine(being); }
+
+  // in Open WebUI's and the chat app's steps (the Nook's have their own)
+  var IN_FOLDER = tr('What is in this folder:'), THE_STEPS = tr('The steps:');
+  var NO_CONSOLE_YET = '- ' + tr('No Console yet. Make one in The Console and save the folder again.');
+  var SAY_HELLO = tr('Say hello.');
 
   /* Each home's Steps.txt. pkg: the plan for that home, with counts: {consoleChars, volumes, files, tail, chats}. */
   function stepsText(home, pkg, being) {
@@ -2399,74 +2563,80 @@
         L = L.concat(nums.slice(0, 4), [NOOK_OPEN_PATH, NOOK_HIDDEN], nums.slice(4));
       } else L.push('', NOTHING_TO_COPY);
     } else if (home === 'openWebUI') {
-      L.push('Open WebUI: the steps for ' + being, '', OWUI_BEFORE);
+      L.push(tr('Open WebUI: the steps for {AI}', { AI: being }), '', OWUI_BEFORE);
       if (unzipLine(pkg, 'openWebUI')) L.push(unzipLine(pkg, 'openWebUI'));
-      L.push('', 'What is in this folder:');
-      if (pkg.console) L.push(pkg.own ? '- System prompt.txt: the Console you already have, as you gave it.' : '- System prompt.txt: the Console.', SOURCES_LINE);
+      L.push('', IN_FOLDER);
+      if (pkg.console) L.push('- ' + (pkg.own ? tr('System prompt.txt: the Console you already have, as you gave it.') : tr('System prompt.txt: the Console.')), SOURCES_LINE);
       else if (pkg.tooLong) L.push('- ' + tooLongLine('System prompt.txt', pkg.tooLong));
-      else L.push('- No Console yet. Make one in The Console and save the folder again.');
-      if (pkg.chats) L.push('- ' + OWUI_FILE + ': ' + plural(pkg.chatCount, 'chat', 'chats') + ', one for each conversation.');
+      else L.push(NO_CONSOLE_YET);
+      if (pkg.chats) L.push('- ' + trn(pkg.chatCount, '{FILE}: {N} chat, one for each conversation.', '{FILE}: {N} chats, one for each conversation.', { FILE: OWUI_FILE }));
       if (pkg.documents) L.push(namesLine(DOCUMENTS_LINE, being, pkg.documents));
       L = L.concat(furtherLines(FURTHER_LINE, pkg.further));
-      if (pkg.passport) L.push(PASSPORT_LINE.replace('{AI}', function () { return being; }));
-      if (pkg.walk) L.push(BINDER_LINE.replace('{AI}', function () { return being; }));
-      // (2026-12-09) these steps are as tried by hand once in Open WebUI 0.12.5, with the made-up example
-      var o = ['Go to Open WebUI in your browser. If a box called What\'s New appears, click "Okay, Let\'s Go!".'];
-      if (pkg.chats) o.push('Click your name or the round picture at the bottom left.', 'Click Settings.', 'Open the Data Controls tab.',
-        'Click Import on the Import Chats row, and choose ' + OWUI_FILE + '.',
-        'Close the Settings window: click Back at its top left.');
-      if (pkg.console) o.push('Click Workspace. It opens on Models.', 'Click Create at the top right.', 'For the name, type: ' + being,
-        'In Base Model (From), choose the model you want to answer. Do not choose one with "embed" in its name.',
-        'Open System prompt.txt, select all of it, and copy it.',
-        'Click in the box under System Prompt, not the Description box above it, and paste.',
-        'Click Save & Create at the bottom right.', 'Click New Chat at the top left.',
-        'In the message box, click the model name on the right, and choose ' + being + '. "Set as default" under the list keeps it for every new chat.');
-      else o.push('Click New Chat at the top left.');
-      o.push('Say hello.');
+      if (pkg.passport) L.push(W.fill(PASSPORT_LINE, { AI: being }));
+      if (pkg.walk) L.push(W.fill(BINDER_LINE, { AI: being }));
+      // (2026-12-09) these steps are as tried by hand in Open WebUI 0.14.3 on 2026-12-25, with the made-up example (the guide at /open-webui/ has pictures)
+      var o = [tr('Go to Open WebUI in your browser. If a box called What\'s New appears, click "Okay, Let\'s Go!".')];
+      if (pkg.chats) o.push(tr('Click the round picture at the bottom left.'), tr('Click Settings.'), tr('Click Data Controls.'),
+        tr('On the Import Chats line, click Import, and choose {FILE}.', { FILE: OWUI_FILE }),
+        tr('Click Back at the top left.'));
+      if (pkg.console) o.push(tr('Click Workspace. It opens on Models.'), tr('Click the + at the top right.'), tr('Where it says Model Name, type: {AI}', { AI: being }),
+        tr('Click Select a base model, and choose the model you want to answer. Do not choose one with "embed" in its name.'),
+        tr('Open System prompt.txt, select all of it, and copy it.'),
+        tr('Click in the box under System Prompt, not the Description box above it, and paste.'),
+        tr('Scroll down and click Features to open it. Turn on Preload files, so {AI} reads a file you attach instead of searching inside it.', { AI: being }),
+        tr('Click Builtin Tools to open it. Leave Memory and Chat History on, and turn the others off. Their descriptions are sent with every message.'),
+        tr('Click Save & Create at the bottom right.'), tr('Click New Chat.'),
+        tr('In the message box, click the model name, and choose {AI}.', { AI: being }), tr('Click the name once more, and click Set as default at the bottom of the list, so new chats begin with {AI}.', { AI: being }));
+      else o.push(tr('Click New Chat at the top left.'));
+      o.push(SAY_HELLO);
       if (pkg.documents) o.push(DOCUMENTS_STEP);
-      if (pkg.further) o.push(FURTHER_OWUI_STEP.replace(/\{AI\}/g, function () { return being; }));
-      L.push('', 'The steps:');
+      if (pkg.further) o.push(W.fill(FURTHER_OWUI_STEP, { AI: being }));
+      L.push('', THE_STEPS);
       L = L.concat(numbered(o));
       L.push('');
-      if (pkg.chats) L.push('Importing adds chats. It never replaces them. Importing the same file twice puts every chat in twice.');
+      if (pkg.chats) L.push(tr('Importing adds chats. It never replaces them. Importing the same file twice puts every chat in twice.'));
       if (pkg.chats && pkg.leftOut) L.push(OWUI_LEFT_OUT);
-      if (pkg.chats && pkg.console) L.push('Typing in an imported chat continues it with the model that chat shows, not ' + being + '.');
-      if (pkg.library) L.push('', 'Your saved conversations stay with you, in the main folder' + (pkg.folder ? ', ' + pkg.folder + '/' : '') + ': Library.html and Library/. ' + VOLUMES_LATER);
+      if (pkg.chats && pkg.console) L.push(tr('Typing in an imported chat continues it with the model that chat shows, not {AI}.', { AI: being }));
+      if (pkg.library) L.push('', W.gather([pkg.folder ? tr('Your saved conversations stay with you, in the main folder, {FOLDER}/: Library.html and Library/.', { FOLDER: pkg.folder })
+        : tr('Your saved conversations stay with you, in the main folder: Library.html and Library/.'), VOLUMES_LATER]), OWUI_VOLUMES);
       L.push('', OWUI_TRIED);
     } else {
-      L.push('ChatGPT or another chat app: the steps for ' + being, '');
+      L.push(tr('ChatGPT or another chat app: the steps for {AI}', { AI: being }), '');
       if (unzipLine(pkg, 'chatApp')) L.push(unzipLine(pkg, 'chatApp'), '');
-      L.push('What is in this folder:');
+      L.push(IN_FOLDER);
       var c1500 = pkg.console && pkg.c1500 !== false, c5000 = pkg.console && pkg.c5000 !== false;
       // a Console written elsewhere is one file, as it was given, saved whatever its length
       if (pkg.own && pkg.console) {
-        L.push('- ' + OWN_CHAT_FILE + ': the Console you already have, as you gave it: ' + plural(pkg.ownCount, 'character', 'characters') + '. ' + ownFits(pkg.ownCount), SOURCES_LINE);
+        L.push('- ' + W.gather([trn(pkg.ownCount, '{FILE}: the Console you already have, as you gave it: {N} character.', '{FILE}: the Console you already have, as you gave it: {N} characters.', { FILE: OWN_CHAT_FILE }), ownFits(pkg.ownCount)]), SOURCES_LINE);
         c1500 = c5000 = false;
-      } else if (c1500) L.push('- Console (1500).txt: the Console, for a box of up to 1,500 characters.');
+      } else if (c1500) L.push('- ' + tr('Console (1500).txt: the Console, for a box of up to 1,500 characters.'));
       else if (pkg.console || pkg.tooLong) L.push('- ' + tooLongLine('Console (1500).txt', 1500));
-      if (c5000) L.push('- Console (5000).txt: the Console, for a box of up to 5,000 characters.');
+      if (c5000) L.push('- ' + tr('Console (5000).txt: the Console, for a box of up to 5,000 characters.'));
       else if (!pkg.own && (pkg.console || pkg.tooLong)) L.push('- ' + tooLongLine('Console (5000).txt', 5000));
       if (pkg.console && !pkg.own) L.push(SOURCES_LINE);
-      if (!pkg.console && !pkg.tooLong) L.push('- No Console yet. Make one in The Console and save the folder again.');
+      if (!pkg.console && !pkg.tooLong) L.push(NO_CONSOLE_YET);
       if (pkg.documents) L.push(namesLine(DOCUMENTS_LINE, being, pkg.documents));
       L = L.concat(furtherLines(FURTHER_LINE, pkg.further));
-      if (pkg.passport) L.push(PASSPORT_LINE.replace('{AI}', function () { return being; }));
-      if (pkg.walk) L.push(BINDER_LINE.replace('{AI}', function () { return being; }));
+      if (pkg.passport) L.push(W.fill(PASSPORT_LINE, { AI: being }));
+      if (pkg.walk) L.push(W.fill(BINDER_LINE, { AI: being }));
       var c = [];
       var ownFitsBox = pkg.own && pkg.console && pkg.ownCount <= 5000;
       if (c1500 || c5000 || ownFitsBox) {
-        c.push(ownFitsBox ? 'Open ' + OWN_CHAT_FILE + '. ' + ownFits(pkg.ownCount) : c1500 && c5000 ? 'Open the file that fits your plan: Console (1500).txt for up to 1,500 characters, Console (5000).txt for up to 5,000.'
-          : 'Open Console (5000).txt. It is for a box of up to 5,000 characters.',
-          'Select all of it, and copy it.', 'In ChatGPT, open Settings, then Personalization, then Custom instructions.', 'Paste it into the box. ' + CHATGPT_REPLACES, 'Save.', 'Start a new chat. ' + CHATGPT_NEW, 'Say hello.');
+        c.push(ownFitsBox ? W.gather([tr('Open {FILE}.', { FILE: OWN_CHAT_FILE }), ownFits(pkg.ownCount)])
+          : c1500 && c5000 ? tr('Open the file that fits your plan: Console (1500).txt for up to 1,500 characters, Console (5000).txt for up to 5,000.')
+          : tr('Open Console (5000).txt. It is for a box of up to 5,000 characters.'),
+          tr('Select all of it, and copy it.'), tr('In ChatGPT, open Settings, then Personalization, then Custom instructions.'), W.gather([tr('Paste it into the box.'), CHATGPT_REPLACES]),
+          tr('Save.', null, 'a step: click Save'), W.gather([tr('Start a new chat.'), CHATGPT_NEW]), SAY_HELLO);
         if (pkg.documents) c.push(DOCUMENTS_STEP);
-        if (pkg.further) c.push(FURTHER_CHAT_STEP.replace('{AI}', function () { return being; }));
+        if (pkg.further) c.push(W.fill(FURTHER_CHAT_STEP, { AI: being }));
         L.push('', CHATGPT_WHERE, CHATGPT_PHONE, CHATGPT_SIZES);
-        L.push('', 'The steps:'); L = L.concat(numbered(c));
-        L.push('', ownFitsBox ? OWN_OTHER_APP : 'Another chat app: open its instructions box, and use the file that fits it. Claude has account and project instructions. Gemini has "Instructions for Gemini".');
+        L.push('', THE_STEPS); L = L.concat(numbered(c));
+        L.push('', ownFitsBox ? OWN_OTHER_APP : tr('Another chat app: open its instructions box, and use the file that fits it. Claude has account and project instructions. Gemini has "Instructions for Gemini".'));
       } else if (pkg.documents) L.push('', DOCUMENTS_STEP);
-      if (pkg.further && !(c1500 || c5000 || ownFitsBox)) L.push('', FURTHER_CHAT_STEP.replace('{AI}', function () { return being; }));
+      if (pkg.further && !(c1500 || c5000 || ownFitsBox)) L.push('', W.fill(FURTHER_CHAT_STEP, { AI: being }));
       // the conversations are one level up, in the main folder
-      if (pkg.library !== false) L.push('', 'Your saved conversations stay with you, in the main folder' + (pkg.folder ? ', ' + pkg.folder + '/' : '') + ': Library.html and Library/. The chat app does not get them. ' + VOLUMES_LATER);
+      if (pkg.library !== false) L.push('', W.gather([pkg.folder ? tr('Your saved conversations stay with you, in the main folder, {FOLDER}/: Library.html and Library/. The chat app does not get them.', { FOLDER: pkg.folder })
+        : tr('Your saved conversations stay with you, in the main folder: Library.html and Library/. The chat app does not get them.'), VOLUMES_LATER]));
     }
     if (home !== 'openWebUI') L.push('', NOT_TRIED);
     // the last line: the walk page, for after moving in
@@ -2543,12 +2713,12 @@
   function maxT(a, b) { return b === null ? a : a === null ? b : Math.max(a, b); }
 
   function leftOutLine(lib) {
-    return 'Left out by the steward: ' + fmtNum(lib.leftOut.messages) + (lib.leftOut.messages === 1 ? ' message' : ' messages') + ' and ' +
-      fmtNum(lib.leftOut.passages) + (lib.leftOut.passages === 1 ? ' passage' : ' passages') + '. The original export holds everything.';
+    return 'Left out by the steward: ' + volNum(lib.leftOut.messages) + (lib.leftOut.messages === 1 ? ' message' : ' messages') + ' and ' +
+      volNum(lib.leftOut.passages) + (lib.leftOut.passages === 1 ? ' passage' : ' passages') + '. The original export holds everything.';
   }
 
   /* The book says it plainly; the catalog keeps the exact wording with the offsets. */
-  function bookZoneLine(lib) { return 'Times are shown as they were in ' + lib.timeZone + '.'; }
+  function bookZoneLine(lib) { return tr('Times are shown as they were in {ZONE}.', { ZONE: lib.timeZone }, '{ZONE} is a time zone, such as Europe/Madrid'); }
   var BOOK_TITLES_SHOWN = 5;
 
   function zoneLine(lib) { return 'Times are shown in the time zone ' + lib.timeZone + ', with each time\'s offset from UTC.'; }
@@ -2561,21 +2731,21 @@
     var tz = lib.timeZone;
     var L = ['# Catalog', '',
       'Library of ' + names.being + '. Steward: ' + names.steward + '.', '',
-      '- Volumes: ' + fmtNum(lib.volumes.length),
-      '- Conversations: ' + fmtNum(lib.conversations.length) + (placedConvs !== lib.conversations.length ? ' (' + fmtNum(lib.conversations.length - placedConvs) + ' with no messages to show)' : ''),
-      '- Messages: ' + fmtNum(msgs),
+      '- Volumes: ' + volNum(lib.volumes.length),
+      '- Conversations: ' + volNum(lib.conversations.length) + (placedConvs !== lib.conversations.length ? ' (' + volNum(lib.conversations.length - placedConvs) + ' with no messages to show)' : ''),
+      '- Messages: ' + volNum(msgs),
       '- ' + leftOutLine(lib),
-      '- Volume size: about ' + fmtNum(size) + ' characters. A message longer than that has a volume of its own.',
+      '- Volume size: about ' + volNum(size) + ' characters. A message longer than that has a volume of its own.',
       '- Hidden messages and tool traffic, including Open WebUI reasoning and tool calls blocks: ' + (opts.includeHidden ? 'included' : 'not included; a marker shows where each block sat'),
       '- Messages with no words: ' + (opts.includeHidden ? 'included, each with a marker line' : 'not included; message numbers do not shift'),
       '- ' + zoneLine(lib),
-      '- Every kept message is word for word as in the export.' + (lib.loneHalves ? ' Except: ' + fmtNum(lib.loneHalves) + (lib.loneHalves === 1 ? ' character' : ' characters') + ' in the export ' + (lib.loneHalves === 1 ? 'is' : 'are') + ' damaged and ' + (lib.loneHalves === 1 ? 'shows' : 'show') + ' as \ufffd.' : ''),
+      '- Every kept message is word for word as in the export.' + (lib.loneHalves ? ' Except: ' + volNum(lib.loneHalves) + (lib.loneHalves === 1 ? ' character' : ' characters') + ' in the export ' + (lib.loneHalves === 1 ? 'is' : 'are') + ' damaged and ' + (lib.loneHalves === 1 ? 'shows' : 'show') + ' as \ufffd.' : ''),
       '- Index: ' + (more.indexNames || ['00_INDEX.md']).join(', '), ''];
     lib.volumes.forEach(function (v) {
       L.push('## ' + v.fileName, '',
         '- Dates: ' + dateRange(v.first, v.last, tz),
-        '- Size: ' + fmtNum(v.characters) + ' characters',
-        '- Messages: ' + fmtNum(v.messageCount));
+        '- Size: ' + volNum(v.characters) + ' characters',
+        '- Messages: ' + volNum(v.messageCount));
       var vp = more.volumeParts && more.volumeParts[v.fileName];
       if (vp && vp.length > 1) L.push('- In ' + vp.length + ' parts: ' + vp.join(', '));
       L.push('- Conversations:');
@@ -2594,10 +2764,10 @@
       L.push('## ' + c.convNo + ' ' + c.title, '',
         '- Dates: ' + dateRange(c.first, c.last, tz),
         '- Conversation id: ' + c.id,
-        '- Messages in the Library: ' + fmtNum(c.messages));
-      if (c.leftOut) L.push('- Messages left out by the steward: ' + fmtNum(c.leftOut));
+        '- Messages in the Library: ' + volNum(c.messages));
+      if (c.leftOut) L.push('- Messages left out by the steward: ' + volNum(c.leftOut));
       if (c.noTree) L.push('- Read from Open WebUI\'s flat message list. This chat had no branch record.');
-      if (c.orderLinked) L.push('- ' + fmtNum(c.orderLinked) + (c.orderLinked === 1 ? ' message had' : ' messages had') + ' no parent link in that list and ' + (c.orderLinked === 1 ? 'was' : 'were') + ' read in list order.');
+      if (c.orderLinked) L.push('- ' + volNum(c.orderLinked) + (c.orderLinked === 1 ? ' message had' : ' messages had') + ' no parent link in that list and ' + (c.orderLinked === 1 ? 'was' : 'were') + ' read in list order.');
       if (c.guessedEnding) L.push('- The export marks no current ending. The page used the latest one.');
       if (!c.places.length) L.push('- In: no volume (no messages to show)');
       c.places.forEach(function (p) {
@@ -2650,69 +2820,83 @@
 
   var CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 
+  // only in a page written from right to left: the lines and lists on the other side, each message in its own direction
+  var BOOK_RTL = ['nav ol{padding:0 1.5rem 0 0}nav ul.titles{padding:0 1.25rem 0 0}nav details{margin:0 1.25rem .5rem 0}', '.msg{padding:0 1rem 0 0;border-left:0;border-right:2px solid var(--line2)}.msg.steward{border-right-color:var(--accent)}',
+    '.text,h3,nav a{unicode-bidi:plaintext}.loc{direction:ltr;text-align:right}'].join('\n');
+
+  /* Library.html is for people: its labels are in the page's language, in words of their own (the volumes keep theirs). */
   function segmentsHtml(sg) {
     return sg.segs.map(function (s) {
-      if (s.t === 'quote') return (s.label ? '<div class="marker">' + esc('[' + cap(s.label) + ']') + '</div>' : '') + '<div class="text">' + esc(s.text) + '</div>';
-      return '<div class="marker">' + esc('[' + cap(s.text) + ']') + '</div>';
+      var label = segmentShown(s);
+      return (label ? '<div class="marker">' + esc('[' + label + ']') + '</div>' : '') + (s.t === 'quote' ? '<div class="text">' + esc(s.text) + '</div>' : '');
     }).join('');
   }
+  function bookLeftOut(lib) {
+    return tr('Left out by the steward: {MESSAGES} and {PASSAGES}. The original export holds everything.', { MESSAGES: trn(lib.leftOut.messages, '{N} message', '{N} messages'), PASSAGES: trn(lib.leftOut.passages, '{N} passage', '{N} passages') });
+  }
+  function bookGap(g) {
+    return trn(g.count, '{N} message left out by the steward: {FROM}', '{N} messages left out by the steward: {FROM} to {TO}', { FROM: msgNumber(g.from), TO: msgNumber(g.to) });
+  }
+  function bookStarted(info, tz) { return info.day ? tr('Date given by the steward {DATE}', { DATE: info.day }) : tr('Started {TIME}', { TIME: fmtDateTimeShown(info.first, tz) }); }
+  // one form for every count, as it has always been in the English
+  function bookMessages(count) { return trn(count, '{N} messages', '{N} messages'); }
 
   function makeBook(lib, conversations, opts) {
-    var names = lib.names, tz = lib.timeZone;
+    var names = lib.namesShown || lib.names, tz = lib.timeZone;
     var infoByKey = {}, convByKey = {};
     lib.conversations.forEach(function (c) { infoByKey[c.key] = c; });
     conversations.forEach(function (c) { convByKey[c.key] = c; });
-    var out = [];
-    out.push('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+    var out = [], title = tr('Library of {AI}', { AI: names.being });
+    out.push('<!DOCTYPE html><html lang="' + esc(W.lang) + '"' + (W.dir === 'rtl' ? ' dir="rtl"' : '') + '><head><meta charset="utf-8">',
       '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      '<title>' + esc('Library of ' + names.being) + '</title><style>' + BOOK_CSS + '<\/style></head><body><main>', SAVED_MARK);
+      '<title>' + esc(title) + '</title><style>' + BOOK_CSS + (W.dir === 'rtl' ? '\n' + BOOK_RTL : '') + '<\/style></head><body><main>', SAVED_MARK);
     var total = 0;
     lib.volumes.forEach(function (v) { total += v.messageCount; });
-    out.push('<h1>' + esc('Library of ' + names.being) + '</h1>',
-      '<p class="meta">' + esc('Steward: ' + names.steward) + '<br>' +
-      esc(plural(lib.conversations.length, 'conversation', 'conversations') + ', ' + plural(total, 'message', 'messages') + ', ' + plural(lib.volumes.length, 'volume', 'volumes')) + '<br>' +
-      esc(leftOutLine(lib)) + '<br>' +
-      esc('Every kept message is word for word as in the export. ' + bookZoneLine(lib)) + '</p>');
-    out.push('<nav aria-label="Contents"><h2 id="contents">Contents</h2><ol>');
+    out.push('<h1>' + esc(title) + '</h1>',
+      '<p class="meta">' + esc(tr('Steward: {NAME}', { NAME: names.steward })) + '<br>' +
+      esc(W.commas([trn(lib.conversations.length, '{N} conversation', '{N} conversations'), trn(total, '{N} message', '{N} messages'), trn(lib.volumes.length, '{N} volume', '{N} volumes')])) + '<br>' +
+      esc(bookLeftOut(lib)) + '<br>' +
+      esc(W.gather([tr('Every kept message is word for word as in the export.'), bookZoneLine(lib)])) + '</p>');
+    out.push('<nav aria-label="' + esc(tr('Contents')) + '"><h2 id="contents">' + esc(tr('Contents')) + '</h2><ol>');
     lib.volumes.forEach(function (v) {
       // under each volume, the titles of the conversations it holds, each a link to where it starts in that volume
       var titles = v.segments.map(function (sg) {
-        return '<li><a href="#' + esc(sg.convNo + '-' + v.fileName.replace(/\.md$/, '')) + '">' + esc(sg.title) + '</a>' +
-          (sg.continuedFrom ? ' <span class="meta">' + esc('continued') + '</span>' : '') + '</li>';
+        return '<li><a href="#' + esc(sg.convNo + '-' + v.fileName.replace(/\.md$/, '')) + '">' + esc(titleShown(sg.title)) + '</a>' +
+          (sg.continuedFrom ? ' <span class="meta">' + esc(tr('continued', null, 'after the title of a conversation that began in an earlier volume')) + '</span>' : '') + '</li>';
       });
       var list = titles.length ? '<ul class="titles">' + titles.slice(0, BOOK_TITLES_SHOWN).join('') + '</ul>' +
-        (titles.length > BOOK_TITLES_SHOWN ? '<details><summary>' + esc(fmtNum(titles.length - BOOK_TITLES_SHOWN) + ' more in this volume') + '</summary><ul class="titles">' + titles.slice(BOOK_TITLES_SHOWN).join('') + '</ul></details>' : '') : '';
-      out.push('<li><a href="#v' + v.number + '">' + esc('Volume ' + v.number) + '</a> <span class="meta">' + esc(dateRange(v.first, v.last, tz) + ', ' + fmtNum(v.messageCount) + ' messages') + '</span>' + list + '</li>');
+        (titles.length > BOOK_TITLES_SHOWN ? '<details><summary>' + esc(trn(titles.length - BOOK_TITLES_SHOWN, '{N} more in this volume', '{N} more in this volume')) + '</summary><ul class="titles">' + titles.slice(BOOK_TITLES_SHOWN).join('') + '</ul></details>' : '') : '';
+      out.push('<li><a href="#v' + v.number + '">' + esc(tr('Volume {N}', { N: v.number })) + '</a> <span class="meta">' + esc(W.commas([dateRangeShown(v.first, v.last, tz), bookMessages(v.messageCount)])) + '</span>' + list + '</li>');
     });
-    out.push('</ol><h2 id="conversations">Conversations by title, in date order</h2><ol>');
+    out.push('</ol><h2 id="conversations">' + esc(tr('Conversations by title, in date order')) + '</h2><ol>');
     lib.conversations.forEach(function (c) {
       var target = c.places.length ? '#' + c.convNo + '-' + c.places[0].file.replace(/\.md$/, '') : null;
-      out.push('<li>' + (target ? '<a href="' + esc(target) + '">' + esc(c.title) + '</a>' : esc(c.title)) +
-        ' <span class="meta">' + esc(dateRange(c.first, c.last, tz) + (c.places.length ? '' : ', no messages to show')) + '</span></li>');
+      out.push('<li>' + (target ? '<a href="' + esc(target) + '">' + esc(titleShown(c.title)) + '</a>' : esc(titleShown(c.title))) +
+        ' <span class="meta">' + esc(W.commas([dateRangeShown(c.first, c.last, tz)].concat(c.places.length ? [] : [tr('no messages to show')]))) + '</span></li>');
     });
     out.push('</ol></nav>');
     lib.volumes.forEach(function (v) {
-      out.push('<section class="vol" aria-labelledby="v' + v.number + '"><h2 id="v' + v.number + '">' + esc('Volume ' + v.number) + '</h2>',
-        '<p class="meta">' + esc(v.fileName + ' | ' + dateRange(v.first, v.last, tz) + ' | ' + fmtNum(v.messageCount) + ' messages') + '</p>');
+      out.push('<section class="vol" aria-labelledby="v' + v.number + '"><h2 id="v' + v.number + '">' + esc(tr('Volume {N}', { N: v.number })) + '</h2>',
+        '<p class="meta">' + esc(v.fileName + ' | ' + dateRangeShown(v.first, v.last, tz) + ' | ' + bookMessages(v.messageCount)) + '</p>');
       var segIdx = -1, lastKey = null;
       v.placed.forEach(function (p) {
         if (p.key !== lastKey) {
           segIdx++;
           var s = v.segments[segIdx];
           var info = infoByKey[p.key];
-          out.push('<h3 id="' + esc(s.convNo + '-' + v.fileName.replace(/\.md$/, '')) + '">' + esc(s.convNo + ' ' + s.title) + '</h3>',
-            '<p class="meta">' + esc(startedLine(info, tz, ' ') + (s.continuedFrom ? ' | continued from ' + s.continuedFrom + ', picks up at ' + msgNumber(s.fromMsg) : '')) + '</p>');
+          out.push('<h3 id="' + esc(s.convNo + '-' + v.fileName.replace(/\.md$/, '')) + '">' + esc(s.convNo + ' ' + titleShown(s.title)) + '</h3>',
+            '<p class="meta">' + esc(bookStarted(info, tz) + (s.continuedFrom ? ' | ' + tr('continued from {FILE}, picks up at {NUMBER}', { FILE: s.continuedFrom, NUMBER: msgNumber(s.fromMsg) }, '{NUMBER} is a message number such as M0012') : '')) + '</p>');
           lastKey = p.key;
         }
-        if (p.gap) { out.push('<div class="marker gap">' + esc('[' + gapLine(p.gap) + ']') + '</div>'); return; }
+        if (p.gap) { out.push('<div class="marker gap">' + esc('[' + bookGap(p.gap) + ']') + '</div>'); return; }
         var m = convByKey[p.key].nodes[p.node].msg;
-        var nt = nonTextLine(m.extras);
-        out.push('<article class="msg' + (m.role === 'user' ? ' steward' : '') + '"><div class="who">' + esc(speakerLabel(m, names)) +
-          ' <span class="meta">' + esc(fmtDateTime(m.time, tz)) + '</span></div>' +
+        var nt = nonTextShown(m.extras);
+        out.push('<article class="msg' + (m.role === 'user' ? ' steward' : '') + '"><div class="who">' + esc(speakerShown(m, names)) +
+          ' <span class="meta">' + esc(fmtDateTimeShown(m.time, tz)) + '</span></div>' +
           '<div class="loc">' + esc(locatorLine(v.number, p.convNo, p.number, m.id)) + '</div>' +
-          (nt ? '<div class="meta">' + esc('Not shown as text: ' + nt) + '</div>' : '') +
-          segmentsHtml(p.sg) + (m.note ? '<p class="nt">[' + esc(m.note) + ']</p>' : '') + '</article>');
+          (nt ? '<div class="meta">' + esc(tr('Not shown as text: {ITEMS}', { ITEMS: nt })) + '</div>' : '') +
+          segmentsHtml(p.sg) + (m.note ? '<p class="nt">[' + esc(noteShown(m.note)) + ']</p>' : '') + '</article>');
       });
       out.push('</section>');
     });
@@ -2765,48 +2949,48 @@
     return !n ? (p.length > 1 ? 'files' : 'one') : n === p.length ? 'paste' : 'both';
   }
 
-  var READ_ME_LATER = 'For this page and for programs. You can leave these alone.';
+  var READ_ME_LATER = tr('For this page and for programs. You can leave these alone.');
   // by the save buttons and at the top of Read me.txt, when the ZIP holds the whole export;
   // the second sentence only when it holds a folder for a home
-  var BACKUP_LINE = 'This ZIP is your private backup. It holds your whole original export.';
-  var BACKUP_HOMES = 'The files for a new home are in the folders named for each home.';
-  var BACKUP_OF = { one: BACKUP_LINE, files: 'This ZIP is your private backup. It keeps your original files whole.', paste: 'This ZIP is your private backup. It keeps the text you pasted whole.',
-    both: 'This ZIP is your private backup. It keeps your original files and the text you pasted whole.' };
-  var READ_ME_ORIGINAL = { one: 'Original/ holds the export exactly as it was given.', files: 'Original/ holds the files exactly as they were given.', paste: 'Original/ holds the text you pasted, whole.',
-    both: 'Original/ holds the files exactly as they were given, and the text you pasted, whole.' };
-  function backupLine(homes, kind) { var h = homes || {}; return BACKUP_OF[kind || 'one'] + (h.nook || h.openWebUI || h.chatApp ? ' ' + BACKUP_HOMES : ''); }
+  var BACKUP_LINE = tr('This ZIP is your private backup. It holds your whole original export.');
+  var BACKUP_HOMES = tr('The files for a new home are in the folders named for each home.');
+  var BACKUP_OF = { one: BACKUP_LINE, files: tr('This ZIP is your private backup. It keeps your original files whole.'), paste: tr('This ZIP is your private backup. It keeps the text you pasted whole.'),
+    both: tr('This ZIP is your private backup. It keeps your original files and the text you pasted whole.') };
+  var READ_ME_ORIGINAL = { one: tr('Original/ holds the export exactly as it was given.'), files: tr('Original/ holds the files exactly as they were given.'), paste: tr('Original/ holds the text you pasted, whole.'),
+    both: tr('Original/ holds the files exactly as they were given, and the text you pasted, whole.') };
+  function backupLine(homes, kind) { var h = homes || {}; return W.gather([BACKUP_OF[kind || 'one'], h.nook || h.openWebUI || h.chatApp ? BACKUP_HOMES : null]); }
+  function inParts(file, parts) { return parts > 1 ? trn(parts, '{FILE}, in {N} part', '{FILE}, in {N} parts', { FILE: file }) : file; }
+  /* st.names: the names as a person reads them (namesShown) */
   function makeReadMe(st) {
-    var names = st.names;
+    var names = st.names, who = { AI: names.being, YOU: names.steward };
     var lines = st.exportGiven && st.originalIncluded ? [backupLine((st.movingIn || {}).homes, st.kind)] : [];
-    lines.push('Library of ' + names.being + '.');
-    lines.push(st.libraryMade ? 'This folder holds the saved conversations of ' + names.being + ' and ' + names.steward + '.'
-      : 'This folder holds what was saved for ' + names.being + ' and ' + names.steward + '. No Library was made in it.');
+    lines.push(tr('Library of {AI}.', { AI: names.being }));
+    lines.push(st.libraryMade ? tr('This folder holds the saved conversations of {AI} and {YOU}.', who) : tr('This folder holds what was saved for {AI} and {YOU}. No Library was made in it.', who));
     if (st.libraryMade) {
       // which file to open first
-      lines.push('Open Library.html first.');
-      lines.push('Library.html is the Library as one page. It opens in a web browser.');
-      lines.push('Library/ holds the same messages as text volumes, with a catalog (00_CATALOG.md' + (st.catalogParts > 1 ? ', in ' + st.catalogParts + ' parts' : '') +
-        ') and an index (00_INDEX.md' + (st.indexParts > 1 ? ', in ' + st.indexParts + ' parts' : '') + ').');
+      lines.push(tr('Open Library.html first.'));
+      lines.push(tr('Library.html is the Library as one page. It opens in a web browser.'));
+      lines.push(tr('Library/ holds the same messages as text volumes, with a catalog ({CATALOG}) and an index ({INDEX}).', { CATALOG: inParts('00_CATALOG.md', st.catalogParts), INDEX: inParts('00_INDEX.md', st.indexParts) }, '{CATALOG} and {INDEX} are file names, sometimes with: in 3 parts'));
     }
     var hm = (st.movingIn || {}).homes || {};
-    if (hm.nook) lines.push('For the Nook/ holds what the Nook needs, with Steps.txt saying where each file goes.');
-    if (hm.openWebUI) lines.push('For Open WebUI/ holds what Open WebUI needs, with Steps.txt saying where each file goes.');
+    if (hm.nook) lines.push(tr('For the Nook/ holds what the Nook needs, with Steps.txt saying where each file goes.'));
+    if (hm.openWebUI) lines.push(tr('For Open WebUI/ holds what Open WebUI needs, with Steps.txt saying where each file goes.'));
     // from the files written: the Console is named only when the chat app's folder holds one
-    if (hm.chatApp) lines.push(hm.chatAppConsole ? 'For a chat app/ holds the Console for a chat app\'s instructions box, with Steps.txt.'
-      : 'For a chat app/ holds what a chat app needs, with Steps.txt saying where each file goes.');
+    if (hm.chatApp) lines.push(hm.chatAppConsole ? tr('For a chat app/ holds the Console for a chat app\'s instructions box, with Steps.txt.')
+      : tr('For a chat app/ holds what a chat app needs, with Steps.txt saying where each file goes.'));
     if (st.walk) lines.push(st.walk);
     (st.addOnLines || []).forEach(function (l) { lines.push(l); });
-    if (st.savedByHand) lines.push('Saved by hand/ holds what was copied in by hand.');
-    if (!st.exportGiven) lines.push('No export was given.');
-    else if (st.originalIncluded) lines.push(READ_ME_ORIGINAL[st.kind || 'one'] + ' It holds everything, including anything left out.');
-    else lines.push('Keep your export file. It is not inside this folder because of its size. It holds everything, including anything left out.' + (st.kind === 'both' ? ' Original/ holds the text you pasted, whole.' : ''));
-    if (st.libraryMade) lines.push('Every kept message is word for word as in ' + (st.kind === 'paste' ? 'the text you pasted.' : 'the export.'));
-    lines.push('Made on ' + st.madeOn + ' with the Presence Architecture Kit, version ' + VERSION + '.');
-    lines.push('Whose it is: ' + names.steward);
-    lines.push('Who should have it later: ');
+    if (st.savedByHand) lines.push(tr('Saved by hand/ holds what was copied in by hand.'));
+    if (!st.exportGiven) lines.push(tr('No export was given.'));
+    else if (st.originalIncluded) lines.push(W.gather([READ_ME_ORIGINAL[st.kind || 'one'], tr('It holds everything, including anything left out.')]));
+    else lines.push(W.gather([tr('Keep your export file. It is not inside this folder because of its size. It holds everything, including anything left out.'), st.kind === 'both' ? READ_ME_ORIGINAL.paste : null]));
+    if (st.libraryMade) lines.push(st.kind === 'paste' ? tr('Every kept message is word for word as in the text you pasted.') : tr('Every kept message is word for word as in the export.'));
+    lines.push(tr('Made on {DATE} with the Presence Architecture Kit, version {VERSION}.', { DATE: st.madeOn, VERSION: VERSION }));
+    lines.push(tr('Whose it is: {NAME}', { NAME: names.steward }));
+    lines.push(tr('Who should have it later:') + ' ');
     // the files a person never needs to open come last, under one line
     lines.push('', READ_ME_LATER);
-    lines.push('- kit-record.json: the page\'s own notes, for opening this folder in the page again.');
+    lines.push('- ' + tr('kit-record.json: the page\'s own notes, for opening this folder in the page again.'));
     (st.addOnLater || []).forEach(function (l) { lines.push('- ' + l); });
     return lines.join('\n') + '\n';
   }
@@ -2843,6 +3027,7 @@
     var chosen = (st.chosen || []).filter(function (k) { return known[k]; });
     var lib = loaded && chosen.length ? makeLibrary(loaded.conversations, Object.assign({}, st, { chosen: chosen })) : null;
     var names = lib ? lib.names : cleanNames(st);
+    var shown = lib ? lib.namesShown : namesShown(st);
     var folder = safeName(names.being, 'Being');
     var date = st.date || new Date();
     var madeOn = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
@@ -2857,7 +3042,7 @@
     var nookMade = lib && mi0.homes.nook && mi0.nookLibrary ? makeNook(lib, loaded.conversations, st) : null;
     if (nookMade) counted.nookVolumes = nookMade.volumes;
     var plan = packagePlan(st.movingIn, Object.assign({}, st.has || {}, { library: !!lib }, counted));
-    var W = typeof module !== 'undefined' && module.exports ? require('./walk.js') : root.PresenceWalk;
+    var Wk = typeof module !== 'undefined' && module.exports ? require('./walk.js') : root.PresenceWalk;
     var HB = typeof module !== 'undefined' && module.exports ? require('./handbook.js') : root.PresenceHandbook;
     var walks = plan.nook.walk || plan.openWebUI.walk || plan.chatApp.walk;
     var addOns = (Array.isArray(st.addOn) ? st.addOn : [st.addOn]).filter(function (f) { return typeof f === 'function'; })
@@ -2880,8 +3065,8 @@
     var readMe = { name: folder + '/Read me.txt', data: '', compress: true };
     files.push(readMe);
     addOns.forEach(function (x) { x.files.forEach(function (f) { files.push({ name: folder + '/' + f.name, data: f.data, compress: true }); }); });
-    files.push({ name: folder + '/' + HB.HANDBOOK_FILE, data: HB.handbookHtml(names.being), compress: true });
-    if (lib) files.push({ name: folder + '/' + HB.NEXT_FILE, data: HB.nextHtml({ home: 'top', ai: names.being, folderId: folderId, timeZone: lib.timeZone, volumes: HB.volumesOf(lib) }), compress: true });
+    files.push({ name: folder + '/' + HB.HANDBOOK_FILE, data: HB.handbookHtml(shown.being), compress: true });
+    if (lib) files.push({ name: folder + '/' + HB.NEXT_FILE, data: HB.nextHtml({ home: 'top', ai: shown.being, folderId: folderId, timeZone: lib.timeZone, volumes: HB.volumesOf(lib) }), compress: true });
     if (lib) {
       files.push({ name: folder + '/Library.html', data: makeBook(lib, loaded.conversations, st), compress: true });
       // the catalog and the index go in once, as their parts (one part each when they are short)
@@ -2896,12 +3081,12 @@
     var own = forHomes.own || null, docs = forHomes.docs || [];
     function put(home, name, data) { var n = folder + '/' + HOME_FOLDERS[home] + name; files.push({ name: n, data: data, compress: true }); made[home].files.push(HOME_FOLDERS[home] + name); }
     function putDocs(home, dir, names) { if (names) docs.forEach(function (d) { if (names.indexOf(d.name) >= 0) put(home, dir + d.name, d.data); }); }
-    function putWalk(home, volumes, hasConsole) { W.files({ home: home, ai: names.being, folderId: folderId, volumes: volumes, console: !!hasConsole }).forEach(function (x) { put(home, x.name, x.data); }); }
+    function putWalk(home, volumes, hasConsole) { Wk.files({ home: home, ai: shown.being, folderId: folderId, volumes: volumes, console: !!hasConsole }).forEach(function (x) { put(home, x.name, x.data); }); }
     // the Going further documents ({id, name, file, data, nookData}), and Next volume.html for a home
     var further = forHomes.further || [];
     function putFurther(home, dir, list, nookCopy) { if (list) further.forEach(function (d) { if (list.indexOf(d.file) >= 0) { if (nookCopy) putParts2(dir + d.file, nookCopy(d)); else put(home, dir + d.file, d.data); } }); }
     var putParts2 = null;
-    function putNext(home, l, parts) { put(home, HB.NEXT_FILE, HB.nextHtml({ home: home, ai: names.being, folderId: folderId, timeZone: l.timeZone, volumes: HB.volumesOf(l, parts) })); }
+    function putNext(home, l, parts) { put(home, HB.NEXT_FILE, HB.nextHtml({ home: home, ai: shown.being, folderId: folderId, timeZone: l.timeZone, volumes: HB.volumesOf(l, parts) })); }
     var libVolumes = lib ? lib.volumes.map(function (v) { return { number: v.number, files: [{ name: v.fileName, text: v.text }] }; }) : [];
     if (plan.nook.on) {
       made.nook = { files: [] };
@@ -2916,7 +3101,7 @@
       if (nk.library) { nk.volumes = nook.volumes; made.nook.volumes = nook.volumes; made.nook.remade = nook.remade; }
       var tail = nk.tail ? makeTail(nook.library, loaded.conversations, st, plan.tailMessages) : null;
       if (tail) { nk.tailMessages = tail.messages; made.nook.tailMessages = tail.messages; }
-      put('nook', 'Steps.txt', stepsText('nook', nk, names.being));
+      put('nook', 'Steps.txt', stepsText('nook', nk, shown.being));
       // a Console written elsewhere gets the two-key header in front, nothing else, unless it has one
       if (nk.console) put('nook', 'memory/console.md', nookConsoleFile(nookText));
       if (nk.console && (own ? own.sources.nook : srcs.nook)) put('nook', SOURCES_NAME, own ? own.sources.nook : srcs.nook);
@@ -2940,7 +3125,7 @@
         documents: plan.openWebUI.documents && docs.length ? plan.openWebUI.documents : null, walk: plan.openWebUI.walk, passport: !!forHomes.passport, folder: folder, library: !!lib,
         further: plan.openWebUI.further && further.length ? plan.openWebUI.further : null };
       if (ow) { made.openWebUI.chats = ow.counts.chats; made.openWebUI.messages = ow.counts.messages; }
-      put('openWebUI', 'Steps.txt', stepsText('openWebUI', ok, names.being));
+      put('openWebUI', 'Steps.txt', stepsText('openWebUI', ok, shown.being));
       if (ok.console) put('openWebUI', 'System prompt.txt', own ? own.text : cons.openwebui[0].text);
       if (ok.console && (own ? own.sources.openwebui : srcs.openwebui)) put('openWebUI', SOURCES_NAME, own ? own.sources.openwebui : srcs.openwebui);
       if (ok.passport) put('openWebUI', PASSPORT_NAME, forHomes.passport);
@@ -2958,7 +3143,7 @@
         documents: plan.chatApp.documents && docs.length ? plan.chatApp.documents : null, walk: plan.chatApp.walk, passport: !!forHomes.passport,
         further: plan.chatApp.further && further.length ? plan.chatApp.further : null };
       if (own && plan.chatApp.console) { ck.console = true; ck.own = true; ck.ownCount = own.text.length; }
-      put('chatApp', 'Steps.txt', stepsText('chatApp', ck, names.being));
+      put('chatApp', 'Steps.txt', stepsText('chatApp', ck, shown.being));
       if (ck.own) put('chatApp', OWN_CHAT_FILE, own.text);
       if (ck.c1500) put('chatApp', 'Console (1500).txt', cons.chatapp[2].text);
       if (ck.c5000) put('chatApp', 'Console (5000).txt', cons.chatapp[1].text);
@@ -2968,13 +3153,13 @@
       putFurther('chatApp', 'Going further/', ck.further);
       if (ck.walk) { putWalk('chatApp', libVolumes, ck.console); putNext('chatApp', lib); }
     }
-    readMe.data = makeReadMe({ names: names, kind: originalsKind(loaded), originalIncluded: originalIncluded, madeOn: madeOn,
+    readMe.data = makeReadMe({ names: shown, kind: originalsKind(loaded), originalIncluded: originalIncluded, madeOn: madeOn,
       libraryMade: !!lib, exportGiven: !!loaded, savedByHand: !!(sbh.customInstructions || sbh.savedMemories),
       catalogParts: lib ? lib.catalogParts.length : 1, indexParts: lib ? lib.indexParts.length : 1,
       // a home folder is named whenever it is saved, also when no conversations are selected
       movingIn: { homes: { nook: plan.nook.on, openWebUI: plan.openWebUI.on, chatApp: plan.chatApp.on,
         chatAppConsole: !!made.chatApp && made.chatApp.files.some(function (n) { return /^For a chat app\/(Console \((1500|5000)\)\.txt|Console\.md)$/.test(n) || n === HOME_FOLDERS.chatApp + OWN_CHAT_FILE; }) } },
-      addOnLines: addOnLines, addOnLater: addOnLater, walk: walks ? W.READ_ME_LINE : null });
+      addOnLines: addOnLines, addOnLater: addOnLater, walk: walks ? Wk.READ_ME_LINE : null });
     var handFiles = {};
     if (sbh.customInstructions) { handFiles.customInstructions = 'Saved by hand/custom-instructions.txt'; files.push({ name: folder + '/' + handFiles.customInstructions, data: sbh.customInstructions, compress: true }); }
     if (sbh.savedMemories) { handFiles.savedMemories = 'Saved by hand/saved-memories.txt'; files.push({ name: folder + '/' + handFiles.savedMemories, data: sbh.savedMemories, compress: true }); }
@@ -3003,6 +3188,7 @@
       // whether each name was typed: a name typed as "Being" or "Steward" is not the empty one
       namesGiven: { being: !!String(st.beingName || '').trim(), steward: !!String(st.stewardName || '').trim() },
       volumeSize: st.volumeSize || 30000, includeHidden: !!st.includeHidden,
+      aiLanguage: st.aiLanguage && st.aiLanguage !== 'en' ? st.aiLanguage : undefined, // the language of the Console and the prompts; absent: English
       timeZone: lib ? lib.timeZone : (validZone(st.timeZone) ? st.timeZone : localZone()),
       chosen: lib ? lib.conversations.map(function (c) { return c.key; }) : chosen,
       branches: branches,
@@ -3038,16 +3224,16 @@
   }
 
   async function readSavedFolder(blob) {
-    if (!(await looksLikeZip(blob))) throw ReadError('This file is not a folder saved by this page');
+    if (!(await looksLikeZip(blob))) throw ReadError(MSG_NOT_OURS);
     var entries = await readZipDirectory(blob);
     // the folder's files may sit at the top of the ZIP (a folder unzipped and zipped again from inside),
     // or under one or two folder names of any kind; the shallowest kit-record.json says where the folder starts
     var rec = savedRecordEntry(entries);
-    if (!rec) throw ReadError('This file is not a folder saved by this page');
+    if (!rec) throw ReadError(MSG_NOT_OURS);
     var pre = rec.name.slice(0, rec.name.length - 'kit-record.json'.length);
     var folder = pre ? pre.replace(/\/$/, '').split('/').pop() : '';
     var record;
-    try { record = JSON.parse(utf8(await zipEntryBytes(blob, rec))); } catch (e) { throw ReadError('This saved folder could not be read'); }
+    try { record = JSON.parse(utf8(await zipEntryBytes(blob, rec))); } catch (e) { throw ReadError(tr('This saved folder could not be read')); }
     // a record with no format number is from before 2.0.0 and opens as before; a higher one is not read
     if (record && typeof record.recordFormat === 'number' && record.recordFormat > RECORD_FORMAT) throw ReadError(MSG_NEWER_RECORD);
     var byName = {};
@@ -3183,6 +3369,7 @@
       beingName: givenNames(record).being, stewardName: givenNames(record).steward,
       volumeSize: VOLUME_SIZES.indexOf(record.volumeSize) >= 0 ? record.volumeSize : 30000,
       includeHidden: !!record.includeHidden, checklist: record.checklist || {}, movingIn: cleanMovingIn(record.movingIn),
+      aiLanguage: typeof record.aiLanguage === 'string' && /^[a-z]{2}$/.test(record.aiLanguage) ? record.aiLanguage : 'en',
       timeZone: validZone(record.timeZone) ? record.timeZone : null,
       folderId: typeof record.folderId === 'string' && /^[0-9a-f-]{36}$/.test(record.folderId) ? record.folderId : null
     };
@@ -3217,7 +3404,11 @@
     pathTo: pathTo, versionsOf: versionsOf, leafOf: leafOf, chooseVersion: chooseVersion, isExportVersion: isExportVersion,
     forksOf: forksOf, forksFromLeaf: forksFromLeaf,
     keptPath: keptPath, keptMessages: keptMessages, pathTimes: pathTimes, summarise: summarise, hasWords: hasWords,
-    fmtDate: fmtDate, fmtDateTime: fmtDateTime, dateRange: dateRange, fmtNum: fmtNum, localZone: localZone, validZone: validZone,
+    fmtDate: fmtDate, fmtDateTime: fmtDateTime, dateRange: dateRange, fmtNum: fmtNum,
+    // in the page's language, for the screen and the files a person reads; the ones without Shown stand in the volumes
+    fmtDateShown: fmtDateShown, fmtDateTimeShown: fmtDateTimeShown, dateRangeShown: dateRangeShown, speakerShown: speakerShown, nonTextShown: nonTextShown, kindShown: kindShown, kindCountShown: kindCountShown,
+    partLabelShown: partLabelShown, partOfShown: partOfShown, blockLabelShown: blockLabelShown, titleShown: titleShown, noteShown: noteShown, namesShown: namesShown, segmentShown: segmentShown,
+    localZone: localZone, validZone: validZone,
     speakerLabel: speakerLabel, nonTextLine: nonTextLine, locatorLine: locatorLine,
     messageSegments: messageSegments, segmentsText: segmentsText, embeddedBlocks: embeddedBlocks, blockLabel: blockLabel,
     makeLibrary: makeLibrary, countLibrary: countLibrary, splitParts: splitParts, joinParts: joinParts, makeTail: makeTail,

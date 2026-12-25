@@ -31,7 +31,7 @@ function screen() {
     querySelector() { return null; }, querySelectorAll() { return []; },
     createTextNode(s) { return s; }, createElement(tag) { const e = new Element(); e.tag = tag; return e; }, addEventListener() {}
   };
-  const window = { PresenceCore: C, PresenceLifeMap: require('../src/lifemap.js'), PresenceConsole: require('../src/console.js'), PresenceFurther: require('../src/further.js'), scrollTo() {}, addEventListener() {} };
+  const window = { PresenceWords: require('../src/words.js'), PresenceCore: C, PresenceLifeMap: require('../src/lifemap.js'), PresenceConsole: require('../src/console.js'), PresenceFurther: require('../src/further.js'), scrollTo() {}, addEventListener() {} };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/ui.js'), 'utf8'),
     { document, window, Blob, File, console, URL, clearTimeout, setTimeout: (fn, ms) => (ms > 1000 ? 0 : setTimeout(fn, ms)) });
   const get = (id) => document.getElementById(id);

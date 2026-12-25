@@ -61,7 +61,7 @@ function screen() {
   const core = Object.create(C);
   let downloaded;
   core.saveFolder = async (opts) => { downloaded = await C.saveFolder(opts); return downloaded; };
-  const window = { PresenceCore: core, PresenceLifeMap: require('../src/lifemap.js'), PresenceConsole: require('../src/console.js'), PresenceFurther: require('../src/further.js'), scrollTo() {}, addEventListener() {} };
+  const window = { PresenceWords: require('../src/words.js'), PresenceCore: core, PresenceLifeMap: require('../src/lifemap.js'), PresenceConsole: require('../src/console.js'), PresenceFurther: require('../src/further.js'), scrollTo() {}, addEventListener() {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/ui.js'), 'utf8'),
     { document, window, Blob, File, console, URL, clearTimeout, setTimeout: (fn, ms) => (ms > 1000 ? 0 : setTimeout(fn, ms)) });
   return { ui: window.PresencePage, get: (id) => document.getElementById(id), download: () => downloaded };

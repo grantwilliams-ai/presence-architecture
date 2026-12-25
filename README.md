@@ -1,6 +1,6 @@
 # Presence Architecture Kit
 
-Version 2.1.2
+Version 2.2.0
 
 One web page that makes a Library of the conversations you choose. You can open the Library without any AI, or
 transplant it to a new AI, so an AI you care about can move to a new home. It is free, and it works on your own
@@ -52,6 +52,18 @@ They are in `resources/`:
 - Open WebUI chat exports (the JSON file).
 - For any other app: a chat you copy and paste in, or open as a text file.
 
+## Languages
+
+The page is written in English and can hold other languages in the same file. It is built for Spanish, Brazilian
+Portuguese, Japanese, Simplified Chinese and Arabic. `languages/languages.json` says which of them are in the page now.
+Where the page has more than one language, you choose at the top of the page, and you can choose another language for
+your AI. A sentence that is not translated yet shows in English. A folder saved in one language opens in any other.
+
+To help with a language, edit its file: `languages/es.json` is the Spanish one. Each English sentence stands there with
+its translation, in `to`. Change the words in `to`, and leave everything else as it is. `languages/GUIDE.md` says what
+to keep in mind, `languages/README.md` how the languages are kept up to date, and `WORDS_AND_LANGUAGES.md` how the
+English in the source is written so that it can be translated.
+
 ## Try it with practice files
 
 `practice/` holds practice exports to try the page with. No real person's account export is among them. The
@@ -64,20 +76,22 @@ The page has been checked in Firefox, Chromium and Safari, and on a phone.
 
 ## Build
 
-The page is made from `src/`:
+The page is made from `src/` and `languages/`. This needs Python 3 and Node.js 22 or later:
 
     python3 build.py
 
 This writes `dist/presence-kit-page.html` and `dist/Guide.html`. The prompts and the handbook live in
 `resources/`; after changing them, run `python3 tools/make_texts.py` first (it writes `src/texts.js`).
 `python3 tools/list_words.py` writes `WORDS.md`, every word a person can see on the page; a test checks it is
-current.
+current. `python3 tools/languages.py` says how many sentences each language still misses.
 
 ## Checks
 
 Needs Node.js 22 or later, Python 3, and `unzip`.
 
     node --test tests/*.test.js
+
+`bash tools/test.sh` runs the same checks side by side and prints only what fails and one line at the end.
 
 Two browser checks open the built page in a headless browser with a fresh profile of their own, and stop only that
 browser. Run `python3 build.py` first.
