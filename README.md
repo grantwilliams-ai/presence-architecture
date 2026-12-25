@@ -1,6 +1,6 @@
 # Presence Architecture Kit
 
-Version 2.1.1
+Version 2.1.2
 
 One web page that makes a Library of the conversations you choose. You can open the Library without any AI, or
 transplant it to a new AI, so an AI you care about can move to a new home. It is free, and it works on your own

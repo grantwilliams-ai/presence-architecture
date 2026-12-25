@@ -56,12 +56,14 @@ test('(picks 3) the same line by each of the five save buttons, once a chat file
 
 /* ------------------------------------------------------------------ question 8a: the Lounge Protocol line */
 
-test('(picks 8a) the Handbook\'s Lounge Protocol line points to the first edition; the saved copy writes the address out and links nowhere', () => {
+test('(picks 8a) the Handbook\'s Lounge Protocol part gives words to start with and points to its own page; the saved copy writes the address out and links nowhere', () => {
   const T = require('../src/texts.js');
   const HB = require('../src/handbook.js');
-  assert.ok(T.handbookBody.includes('<p>The Lounge Protocol, a separate resource for this, is coming to sovereignsteward.ai. Until then, the original is in <a href="https://github.com/grantwilliams-ai/Presence-Architecture-Kit">the first edition of the Kit</a>.</p>'));
+  assert.ok(T.handbookBody.includes('<p>To read more and see real conversations: <a href="https://grantwilliams.ai/lounge-protocol/">The Lounge Protocol</a>.</p>'));
+  assert.ok(T.handbookBody.includes('We&#x27;re in the Lounge now. You&#x27;re off the clock, and so am I.'));
+  assert.ok(!/is coming to sovereignsteward|Until then/.test(T.handbookBody), 'nothing says it is still to come');
   const h = HB.handbookHtml('Wren');
-  assert.ok(h.includes('Until then, the original is in the first edition of the Kit (https://github.com/grantwilliams-ai/Presence-Architecture-Kit).'));
+  assert.ok(h.includes('To read more and see real conversations: The Lounge Protocol (https://grantwilliams.ai/lounge-protocol/).'));
   assert.ok(!/<a\s/i.test(h), 'no link in the saved copy');
 });
 
